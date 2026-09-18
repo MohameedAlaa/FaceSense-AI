@@ -96,20 +96,22 @@ def get_feedback_review_overview(
     dependencies=[Depends(require_admin)],
 )
 def get_feedback_review_by_emotion(
-    emotion: str = FPath(..., description="One of the 7 FER2013 emotion classes"),
+    emotion: str = FPath(..., description="One of the 7 FER2013 emotion classes or 'all'"),
     status: Optional[str] = Query(None, description="Optional status filter: pending, approved, rejected, or all"),
+    source: Optional[str] = Query(None, description="Optional source filter: upload, camera, live_snapshot, or all"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Optional[Session] = Depends(get_db),
 ) -> FeedbackReviewListResponse:
     """
-    Admin-only: Lists submitted feedback items for a specific emotion class.
+    Admin-only: Lists submitted feedback items for a specific emotion class or across all classes,
+    with optional filtering by review status and ingestion source.
     """
     emo_clean = emotion.strip().lower()
-    if emo_clean not in VALID_FER2013_EMOTIONS:
+    if emo_clean not in VALID_FER2013_EMOTIONS and emo_clean != "all":
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY if hasattr(status, "HTTP_422_UNPROCESSABLE_ENTITY") else 422,
-            detail=f"Invalid emotion '{emotion}'. Must be one of {sorted(VALID_FER2013_EMOTIONS)}.",
+            detail=f"Invalid emotion '{emotion}'. Must be one of {sorted(VALID_FER2013_EMOTIONS)} or 'all'.",
         )
 
     if status:
@@ -120,9 +122,18 @@ def get_feedback_review_by_emotion(
                 detail="Invalid status filter. Must be one of: pending, approved, rejected, all.",
             )
 
+    if source:
+        src_clean = source.strip().lower()
+        if src_clean not in {"upload", "camera", "live_snapshot", "all"}:
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid source filter. Must be one of: upload, camera, live_snapshot, all.",
+            )
+
     result = feedback_service.list_review_feedback(
         emotion=emo_clean,
         status_filter=status,
+        source_filter=source,
         limit=limit,
         offset=offset,
         db=db,

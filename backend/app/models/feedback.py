@@ -37,6 +37,10 @@ class FeedbackRecord(Base):
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     reviewed_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # Ingestion source ('upload', 'camera', 'live_snapshot') & detected face index
+    source: Mapped[str] = mapped_column(String(30), default="upload", server_default="upload", index=True, nullable=False)
+    face_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -66,5 +70,7 @@ class FeedbackRecord(Base):
             "final_label": self.final_label,
             "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
             "reviewed_by_id": self.reviewed_by_id,
+            "source": self.source,
+            "face_index": self.face_index,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

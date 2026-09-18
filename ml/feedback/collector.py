@@ -227,6 +227,7 @@ class FeedbackCollector:
             stored_img_path = None
 
         resolved_model_version = str(model_version) if model_version is not None else self.default_model_version
+        source_val = (metadata or {}).get("source", "upload") if isinstance(metadata, dict) else "upload"
 
         record = {
             "feedback_id": f"fb_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_%f')}_{uuid.uuid4().hex[:6]}",
@@ -238,6 +239,7 @@ class FeedbackCollector:
             "corrected_emotion": validated["corrected_emotion"],
             "timestamp": validated["timestamp"],
             "model_version": resolved_model_version,
+            "source": source_val,
             "metadata": metadata or {},
         }
 

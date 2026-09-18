@@ -59,7 +59,10 @@ function AdminFeedbackImage({ imageUrl, alt = 'Face crop' }) {
 
   if (!imageUrl || hasError) {
     return (
-      <span className="material-symbols-outlined text-[24px] text-slate-400">face</span>
+      <div className="w-full h-full flex flex-col items-center justify-center p-1 text-center bg-slate-100 dark:bg-[#12182B] text-slate-400 dark:text-slate-500">
+        <span className="material-symbols-outlined text-[18px]">no_photography</span>
+        <span className="text-[9px] font-medium leading-tight mt-0.5">Image unavailable</span>
+      </div>
     );
   }
 
@@ -92,9 +95,13 @@ export default function AdminPage() {
 
   // Feedback Review state
   const [reviewOverview, setReviewOverview] = useState(null);
-  const [selectedEmotion, setSelectedEmotion] = useState('happy');
+  const [selectedEmotion, setSelectedEmotion] = useState('all');
   const [reviewItems, setReviewItems] = useState([]);
   const [reviewStatusFilter, setReviewStatusFilter] = useState('all');
+  const [reviewSourceFilter, setReviewSourceFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const pageSize = 20;
   const [isReviewLoading, setIsReviewLoading] = useState(false);
   const [reviewError, setReviewError] = useState(null);
   const [actionInProgress, setActionInProgress] = useState({});
@@ -103,17 +110,25 @@ export default function AdminPage() {
     return feedbackApi.getReviewOverview()
       .then((data) => setReviewOverview(data))
       .catch((err) => {
-        // Keep graceful if not loaded
         console.warn('Could not load review overview:', err);
       });
   }, []);
 
-  const fetchEmotionItems = useCallback((emotion, statusFilter) => {
+  const fetchEmotionItems = useCallback((emotion, statusFilter, sourceFilter, page = 1) => {
     setIsReviewLoading(true);
     setReviewError(null);
-    return feedbackApi.getReviewByEmotion(emotion, statusFilter === 'all' ? null : statusFilter)
+    const limit = pageSize;
+    const offset = (page - 1) * limit;
+    return feedbackApi.getReviewByEmotion(
+      emotion,
+      statusFilter === 'all' ? null : statusFilter,
+      sourceFilter === 'all' ? null : sourceFilter,
+      limit,
+      offset
+    )
       .then((res) => {
         setReviewItems(res.items || []);
+        setTotalItems(res.total || 0);
       })
       .catch((err) => {
         setReviewError(err.message || 'Failed to load feedback records for review.');
@@ -121,7 +136,7 @@ export default function AdminPage() {
       .finally(() => {
         setIsReviewLoading(false);
       });
-  }, []);
+  }, [pageSize]);
 
   useEffect(() => {
     let isMounted = true;
@@ -162,10 +177,10 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (isAdmin && selectedEmotion) {
-      fetchEmotionItems(selectedEmotion, reviewStatusFilter);
+    if (isAdmin) {
+      fetchEmotionItems(selectedEmotion, reviewStatusFilter, reviewSourceFilter, currentPage);
     }
-  }, [isAdmin, selectedEmotion, reviewStatusFilter, fetchEmotionItems]);
+  }, [isAdmin, selectedEmotion, reviewStatusFilter, reviewSourceFilter, currentPage, fetchEmotionItems]);
 
   const handleDecision = async (feedbackId, decision, suggestedLabel) => {
     setActionInProgress((prev) => ({ ...prev, [feedbackId]: true }));
@@ -173,7 +188,7 @@ export default function AdminPage() {
       await feedbackApi.updateReviewDecision(feedbackId, decision, suggestedLabel);
       // Refresh items and overview counts
       await Promise.all([
-        fetchEmotionItems(selectedEmotion, reviewStatusFilter),
+        fetchEmotionItems(selectedEmotion, reviewStatusFilter, reviewSourceFilter, currentPage),
         fetchOverview(),
       ]);
     } catch (err) {
@@ -299,24 +314,82 @@ export default function AdminPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="review-status-filter" className="text-xs text-slate-500 dark:text-[#94A3B8]">Filter:</label>
-            <select
-              id="review-status-filter"
-              value={reviewStatusFilter}
-              onChange={(e) => setReviewStatusFilter(e.target.value)}
-              className="text-xs font-mono bg-white dark:bg-[#171F36] text-slate-800 dark:text-[#F8FAFC] border border-slate-200 dark:border-[#1E294B] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#6C63FF]"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Status Filter */}
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="review-status-filter" className="text-xs text-slate-500 dark:text-[#94A3B8]">Status:</label>
+              <select
+                id="review-status-filter"
+                value={reviewStatusFilter}
+                onChange={(e) => {
+                  setReviewStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="text-xs font-mono bg-white dark:bg-[#171F36] text-slate-800 dark:text-[#F8FAFC] border border-slate-200 dark:border-[#1E294B] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#6C63FF]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            {/* Source Filter */}
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="review-source-filter" className="text-xs text-slate-500 dark:text-[#94A3B8]">Source:</label>
+              <select
+                id="review-source-filter"
+                value={reviewSourceFilter}
+                onChange={(e) => {
+                  setReviewSourceFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="text-xs font-mono bg-white dark:bg-[#171F36] text-slate-800 dark:text-[#F8FAFC] border border-slate-200 dark:border-[#1E294B] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#6C63FF]"
+              >
+                <option value="all">All Sources</option>
+                <option value="upload">Upload</option>
+                <option value="camera">Camera</option>
+                <option value="live_snapshot">Live Snapshot</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        {/* Emotion Selector Cards with Status Counts */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        {/* Emotion Selector Cards with Status Counts (including All Emotions) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          {/* All Emotions Card */}
+          <button
+            type="button"
+            id="btn-filter-emotion-all"
+            onClick={() => {
+              setSelectedEmotion('all');
+              setCurrentPage(1);
+            }}
+            className={`p-3 rounded-xl text-left flex flex-col gap-1.5 transition-all border cursor-pointer ${
+              selectedEmotion === 'all'
+                ? 'bg-[#6C63FF]/10 border-[#6C63FF] shadow-sm shadow-[#6C63FF]/10 ring-1 ring-[#6C63FF]'
+                : 'bg-slate-50 dark:bg-[#171F36] border-slate-200 dark:border-[#1E294B] hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold ${selectedEmotion === 'all' ? 'text-[#6C63FF]' : 'text-slate-800 dark:text-[#F8FAFC]'}`}>
+                All
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono bg-[#6C63FF]/15 text-[#6C63FF] border border-[#6C63FF]/30">
+                {reviewOverview?.total_records || 0}
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 font-mono text-[10px]">
+              <span className="text-slate-500 dark:text-[#94A3B8]">
+                All 7 Classes
+              </span>
+              <span className="text-slate-400">
+                Full Ingestion
+              </span>
+            </div>
+          </button>
+
+          {/* Individual FER2013 Emotions */}
           {FER2013_EMOTIONS.map((emotion) => {
             const counts = reviewOverview?.emotions?.[emotion] || { pending: 0, approved: 0, rejected: 0, total: 0 };
             const isSelected = selectedEmotion === emotion;
@@ -325,8 +398,12 @@ export default function AdminPage() {
               <button
                 key={emotion}
                 type="button"
-                onClick={() => setSelectedEmotion(emotion)}
-                className={`p-3 rounded-xl text-left flex flex-col gap-1.5 transition-all border ${
+                id={`btn-filter-emotion-${emotion}`}
+                onClick={() => {
+                  setSelectedEmotion(emotion);
+                  setCurrentPage(1);
+                }}
+                className={`p-3 rounded-xl text-left flex flex-col gap-1.5 transition-all border cursor-pointer ${
                   isSelected
                     ? 'bg-[#6C63FF]/10 border-[#6C63FF] shadow-sm shadow-[#6C63FF]/10 ring-1 ring-[#6C63FF]'
                     : 'bg-slate-50 dark:bg-[#171F36] border-slate-200 dark:border-[#1E294B] hover:border-slate-300 dark:hover:border-slate-700'
@@ -361,13 +438,45 @@ export default function AdminPage() {
 
         {/* Review Items Container */}
         <div className="flex flex-col gap-3 mt-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold capitalize text-slate-700 dark:text-[#94A3B8]">
-                {selectedEmotion} Feedback Submissions
+                {selectedEmotion === 'all' ? 'All Ingested' : selectedEmotion} Feedback Submissions
               </span>
-              <Badge variant="primary">{reviewItems.length} Records</Badge>
+              <Badge variant="primary">{totalItems} Total Records</Badge>
+              {reviewSourceFilter !== 'all' && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#171F36] text-slate-600 dark:text-[#94A3B8]">
+                  Source: {reviewSourceFilter}
+                </span>
+              )}
             </div>
+
+            {/* Pagination Controls in Header */}
+            {totalItems > pageSize && (
+              <div className="flex items-center gap-2 text-xs">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage <= 1 || isReviewLoading}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  icon="chevron_left"
+                >
+                  Prev
+                </Button>
+                <span className="font-mono text-[11px] text-slate-600 dark:text-[#94A3B8]">
+                  {currentPage} / {Math.max(1, Math.ceil(totalItems / pageSize))}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage >= Math.ceil(totalItems / pageSize) || isReviewLoading}
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                  icon="chevron_right"
+                >
+                  Next
+                </Button>
+              </div>
+            )}
           </div>
 
           {reviewError && (
@@ -379,12 +488,12 @@ export default function AdminPage() {
           {isReviewLoading ? (
             <div className="p-12 text-center text-xs text-slate-400 font-mono flex flex-col items-center gap-2">
               <div className="w-6 h-6 border-2 border-[#6C63FF] border-t-transparent rounded-full animate-spin"></div>
-              <span>Loading {selectedEmotion} feedback submissions...</span>
+              <span>Loading {selectedEmotion === 'all' ? 'all' : selectedEmotion} feedback submissions...</span>
             </div>
           ) : reviewItems.length === 0 ? (
             <div className="p-10 rounded-xl bg-slate-50 dark:bg-[#171F36] border border-dashed border-slate-200 dark:border-[#1E294B] text-center flex flex-col items-center gap-2 text-xs text-slate-400">
               <span className="material-symbols-outlined text-[32px] text-slate-400">inbox</span>
-              <span>No {selectedEmotion} feedback submissions found matching the current filter.</span>
+              <span>No feedback submissions found matching the current filter criteria.</span>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -392,6 +501,15 @@ export default function AdminPage() {
                 const isPending = (item.review_status || 'pending').toLowerCase() === 'pending';
                 const isApproved = (item.review_status || '').toLowerCase() === 'approved';
                 const isRejected = (item.review_status || '').toLowerCase() === 'rejected';
+
+                // Source label and color badge
+                const itemSource = item.source || 'upload';
+                const sourceLabel = itemSource === 'live_snapshot' ? 'Live Snapshot' : itemSource === 'camera' ? 'Camera' : 'Upload';
+                const sourceBadgeClass = itemSource === 'live_snapshot'
+                  ? 'bg-[#22D3EE]/15 text-[#0891B2] dark:text-[#22D3EE] border border-[#22D3EE]/30'
+                  : itemSource === 'camera'
+                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                  : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30';
 
                 // Determine suggested final label: user correction if given, else predicted emotion
                 const targetApprovedLabel = item.corrected_emotion || item.predicted_emotion;
@@ -408,10 +526,20 @@ export default function AdminPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-[#1E294B]/60">
-                      <div className="flex flex-col">
-                        <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-[#F8FAFC]">
-                          {item.feedback_id}
-                        </span>
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-[#F8FAFC]">
+                            {item.feedback_id}
+                          </span>
+                          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-semibold ${sourceBadgeClass}`}>
+                            {sourceLabel}
+                          </span>
+                          {typeof item.face_index === 'number' && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-200 dark:bg-[#0B1020] text-slate-600 dark:text-[#CBD5E1]">
+                              Face #{item.face_index}
+                            </span>
+                          )}
+                        </div>
                         {item.created_at && (
                           <span className="text-[10px] text-slate-400">
                             {new Date(item.created_at).toLocaleString()}
@@ -426,7 +554,7 @@ export default function AdminPage() {
                     </div>
 
                     <div className="flex items-start gap-3">
-                      {/* Image Preview */}
+                      {/* Image Preview / Image unavailable fallback */}
                       <div className="w-16 h-16 rounded-lg bg-slate-200 dark:bg-[#0A0E1A] border border-slate-300 dark:border-[#1E294B] shrink-0 overflow-hidden flex items-center justify-center">
                         <AdminFeedbackImage imageUrl={item.image_url} alt={`Face crop ${item.feedback_id}`} />
                       </div>
@@ -455,6 +583,13 @@ export default function AdminPage() {
                             </span>
                           </div>
                         )}
+
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 dark:text-[#94A3B8]">Model Version:</span>
+                          <span className="font-mono text-[10px] text-slate-600 dark:text-[#CBD5E1] truncate max-w-[150px]" title={item.model_version}>
+                            {item.model_version || 'ResidualEmotionCNN'}
+                          </span>
+                        </div>
 
                         {item.final_label && (
                           <div className="flex items-center justify-between pt-1 border-t border-slate-200/40 dark:border-[#1E294B]/40">
@@ -498,6 +633,38 @@ export default function AdminPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Bottom Pagination Bar */}
+          {totalItems > pageSize && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200/60 dark:border-[#1E294B]/60 text-xs text-slate-500 dark:text-[#94A3B8]">
+              <span>
+                Showing {totalItems > 0 ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, totalItems)} of {totalItems} feedback submissions
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage <= 1 || isReviewLoading}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  icon="chevron_left"
+                >
+                  Previous
+                </Button>
+                <span className="font-mono text-xs px-2">
+                  Page {currentPage} of {Math.max(1, Math.ceil(totalItems / pageSize))}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage >= Math.ceil(totalItems / pageSize) || isReviewLoading}
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                  icon="chevron_right"
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           )}
         </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ImageViewer from '../components/analyze/ImageViewer';
 import UploadArea from '../components/analyze/UploadArea';
 import CameraCapture from '../components/analyze/CameraCapture';
+import LiveCamera from '../components/analyze/LiveCamera';
 import ResultCard from '../components/analyze/ResultCard';
 import FeedbackPanel from '../components/analyze/FeedbackPanel';
 import Modal from '../components/common/Modal';
@@ -39,6 +40,8 @@ export default function AnalyzePage() {
   const [toastMessage, setToastMessage] = useState(null);
   const [faceFeedback, setFaceFeedback] = useState({});
   const [submittingFaceId, setSubmittingFaceId] = useState(null);
+  const [activeMode, setActiveMode] = useState('upload'); // 'upload' | 'camera' | 'live'
+  const [feedbackSource, setFeedbackSource] = useState('upload'); // 'upload' | 'camera' | 'live_snapshot'
 
   // Fetch real model metadata on mount
   useEffect(() => {
@@ -141,7 +144,35 @@ export default function AnalyzePage() {
     }
   };
 
+  const switchMode = (mode) => {
+    setActiveMode(mode);
+    setFaces([]);
+    setSelectedFaceId(null);
+    setFaceFeedback({});
+    setSubmittingFaceId(null);
+    setRawResponse(null);
+    setErrorMessage(null);
+    if (mode === 'upload') {
+      setImage(null);
+      setCurrentFile(null);
+      setFeedbackSource('upload');
+      setAnalysisState('EMPTY');
+    } else if (mode === 'camera') {
+      setImage(null);
+      setCurrentFile(null);
+      setFeedbackSource('camera');
+      setAnalysisState('CAMERA');
+    } else if (mode === 'live') {
+      setImage(null);
+      setCurrentFile(null);
+      setFeedbackSource('live_snapshot');
+      setAnalysisState('LIVE');
+    }
+  };
+
   const handleImageSelect = (newImage) => {
+    setFeedbackSource('upload');
+    setActiveMode('upload');
     setCurrentFile(newImage.file || null);
     setImage({
       file: newImage.file || null,
@@ -159,6 +190,8 @@ export default function AnalyzePage() {
   };
 
   const handleCameraCapture = async (file, dataUrl) => {
+    setFeedbackSource('camera');
+    setActiveMode('camera');
     setImage({
       file,
       src: dataUrl,
@@ -175,6 +208,26 @@ export default function AnalyzePage() {
     await executePrediction(file);
   };
 
+  const handleLiveSnapshot = async (file, dataUrl, _latestPredictions = [], dimensions = { width: 0, height: 0 }) => {
+    setFeedbackSource('live_snapshot');
+    setActiveMode('live');
+    setImage({
+      file,
+      src: dataUrl,
+      name: file.name,
+      specs: `${(file.size / 1024).toFixed(1)} KB • Live Snapshot`,
+    });
+    setCurrentFile(file);
+    setImgDimensions(dimensions);
+    setFaces([]);
+    setSelectedFaceId(null);
+    setFaceFeedback({});
+    setSubmittingFaceId(null);
+    setRawResponse(null);
+    setErrorMessage(null);
+    await executePrediction(file, dimensions.width, dimensions.height);
+  };
+
   const handleResetToEmpty = () => {
     setCurrentFile(null);
     setImage(null);
@@ -184,7 +237,7 @@ export default function AnalyzePage() {
     setSubmittingFaceId(null);
     setRawResponse(null);
     setErrorMessage(null);
-    setAnalysisState('EMPTY');
+    setAnalysisState(activeMode === 'live' ? 'LIVE' : activeMode === 'camera' ? 'CAMERA' : 'EMPTY');
   };
 
   const handleRerun = () => {
@@ -212,6 +265,7 @@ export default function AnalyzePage() {
         face_index: feedbackData.face_index,
         bounding_box: normalizedBox,
         image_base64: cropBase64,
+        source: feedbackSource || 'upload',
         model_version: feedbackData.model_version || modelInfo?.model_name || 'ResidualEmotionCNN-Candidate-epoch39',
         notes: `Submitted via FaceSense Web Analyze workspace for ${feedbackData.faceLabel || 'Face'} (index ${feedbackData.face_index})`,
       };
@@ -396,12 +450,85 @@ export default function AnalyzePage() {
     );
   };
 
+  const renderModeSwitcher = () => {
+    return (
+      <div className="bg-white dark:bg-[#12182B] border border-slate-200 dark:border-[#1E294B] rounded-xl p-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm w-full max-w-full">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            id="mode-tab-upload"
+            onClick={() => switchMode('upload')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeMode === 'upload' && analysisState !== 'CAMERA' && analysisState !== 'LIVE'
+                ? 'bg-[#6C63FF]/15 text-[#6C63FF] border border-[#6C63FF]/30 shadow-sm'
+                : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F8FAFC]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">upload</span>
+            <span>Upload Image</span>
+          </button>
+
+          <button
+            type="button"
+            id="mode-tab-camera"
+            onClick={() => switchMode('camera')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeMode === 'camera' || analysisState === 'CAMERA'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-sm'
+                : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F8FAFC]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">photo_camera</span>
+            <span>Take Photo</span>
+          </button>
+
+          <button
+            type="button"
+            id="mode-tab-live"
+            onClick={() => switchMode('live')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeMode === 'live' || analysisState === 'LIVE'
+                ? 'bg-[#22D3EE]/15 text-[#0891B2] dark:text-[#22D3EE] border border-[#22D3EE]/30 shadow-sm'
+                : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-[#F8FAFC]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">videocam</span>
+            <span>Live Camera</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+          </button>
+        </div>
+
+        {activeMode === 'live' && analysisState === 'RESULTS' && (
+          <button
+            type="button"
+            id="btn-resume-live-stream"
+            onClick={() => switchMode('live')}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#22D3EE]/15 text-[#0891B2] dark:text-[#22D3EE] border border-[#22D3EE]/30 text-xs font-semibold hover:bg-[#22D3EE]/25 transition-colors cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[15px]">videocam</span>
+            <span>Resume Live Stream</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
   const renderCanvas = () => {
+    if (analysisState === 'LIVE') {
+      return (
+        <LiveCamera
+          onSnapshot={handleLiveSnapshot}
+          onStop={() => switchMode('upload')}
+          onError={(msg) => setToastMessage(msg)}
+        />
+      );
+    }
+
     if (analysisState === 'CAMERA') {
       return (
         <CameraCapture
           onCapture={handleCameraCapture}
-          onCancel={() => setAnalysisState('EMPTY')}
+          onCancel={() => switchMode('upload')}
           onError={(msg) => setToastMessage(msg)}
         />
       );
@@ -412,7 +539,8 @@ export default function AnalyzePage() {
         <div className="flex-1 flex items-center justify-center p-4 sm:p-8 bg-slate-50 dark:bg-[#090D1A] border border-slate-200 dark:border-[#1E294B] rounded-2xl w-full max-w-full">
           <UploadArea
             onImageSelect={handleImageSelect}
-            onStartCamera={() => setAnalysisState('CAMERA')}
+            onStartCamera={() => switchMode('camera')}
+            onStartLive={() => switchMode('live')}
           />
         </div>
       );
@@ -883,6 +1011,7 @@ export default function AnalyzePage() {
       <div className="hidden lg:flex lg:flex-row h-full w-full min-w-0 overflow-hidden">
         {/* Left Canvas Pane */}
         <section className="flex-1 flex flex-col p-6 overflow-y-auto min-w-0 gap-4">
+          {renderModeSwitcher()}
           {renderControlBar(false)}
           <div className="flex-1 flex flex-col min-h-0 min-w-0">
             {renderCanvas()}
@@ -901,6 +1030,7 @@ export default function AnalyzePage() {
       {/* Genuine single-column workflow with natural page scrolling & zero traps.  */}
       {/* ========================================================================= */}
       <div className="lg:hidden flex flex-col w-full min-w-0 p-3 sm:p-5 gap-4 pb-28 sm:pb-32">
+        {renderModeSwitcher()}
         {analysisState === 'RESULTS' ? (
           /* Exact Mobile RESULTS Order:
              1. Image / Preview with Face Bounding Boxes

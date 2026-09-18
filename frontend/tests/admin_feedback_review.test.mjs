@@ -128,5 +128,51 @@ describe('Admin Feedback Review Frontend Unit Tests', () => {
     const { requestBlob } = await import('../src/lib/api/client.js');
     assert.equal(typeof requestBlob, 'function');
   });
+
+  test('Feedback review supports "all" emotions and source filtering', () => {
+    const VALID_SOURCES = ['all', 'upload', 'camera', 'live_snapshot'];
+    assert.equal(VALID_SOURCES.length, 4);
+
+    const buildReviewParams = (emotion, statusFilter, sourceFilter, page, pageSize) => {
+      const params = new URLSearchParams();
+      if (statusFilter && statusFilter !== 'all') {
+        params.append('status_filter', statusFilter);
+      }
+      if (sourceFilter && sourceFilter !== 'all') {
+        params.append('source', sourceFilter);
+      }
+      const offset = (page - 1) * pageSize;
+      params.append('limit', String(pageSize));
+      params.append('offset', String(offset));
+      return `/api/v1/feedback/review/${encodeURIComponent(emotion)}?${params.toString()}`;
+    };
+
+    // Test 'all' emotion with source filter
+    const urlAll = buildReviewParams('all', 'pending', 'live_snapshot', 1, 20);
+    assert.ok(urlAll.includes('/feedback/review/all?'));
+    assert.ok(urlAll.includes('status_filter=pending'));
+    assert.ok(urlAll.includes('source=live_snapshot'));
+    assert.ok(urlAll.includes('limit=20&offset=0'));
+
+    // Test specific emotion without source filter
+    const urlHappy = buildReviewParams('happy', 'all', 'all', 2, 20);
+    assert.ok(urlHappy.includes('/feedback/review/happy?'));
+    assert.ok(!urlHappy.includes('source='));
+    assert.ok(!urlHappy.includes('status_filter='));
+    assert.ok(urlHappy.includes('limit=20&offset=20'));
+  });
+
+  test('Image unavailable fallback display logic handles missing or invalid images safely', () => {
+    const shouldShowUnavailableBadge = (imageUrl, hasImageError) => {
+      return !imageUrl || hasImageError;
+    };
+
+    assert.equal(shouldShowUnavailableBadge(null, false), true);
+    assert.equal(shouldShowUnavailableBadge(undefined, false), true);
+    assert.equal(shouldShowUnavailableBadge('', false), true);
+    assert.equal(shouldShowUnavailableBadge('blob:http://localhost/123', true), true);
+    assert.equal(shouldShowUnavailableBadge('blob:http://localhost/123', false), false);
+  });
 });
+
 

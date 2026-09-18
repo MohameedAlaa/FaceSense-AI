@@ -152,7 +152,7 @@ class Settings(BaseModel):
 
     # Rate limiting
     RATE_LIMIT_ENABLED: bool = Field(default=os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes"))
-    RATE_LIMIT_PREDICT: str = Field(default=os.getenv("RATE_LIMIT_PREDICT", "30/minute"))
+    RATE_LIMIT_PREDICT: str = Field(default=os.getenv("RATE_LIMIT_PREDICT", "600/minute"))
     RATE_LIMIT_FEEDBACK: str = Field(default=os.getenv("RATE_LIMIT_FEEDBACK", "60/minute"))
     RATE_LIMIT_AUTH: str = Field(default=os.getenv("RATE_LIMIT_AUTH", "10/minute"))
     RATE_LIMIT_MAX_KEYS: int = Field(

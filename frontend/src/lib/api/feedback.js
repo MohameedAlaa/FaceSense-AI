@@ -44,6 +44,9 @@ export const feedbackApi = {
     if (payload.notes) {
       cleanPayload.notes = payload.notes;
     }
+    if (payload.source) {
+      cleanPayload.source = payload.source;
+    }
 
     return request('/feedback', {
       method: 'POST',
@@ -72,17 +75,21 @@ export const feedbackApi = {
   },
 
   /**
-   * Admin-only: Retrieves feedback records for a specific emotion.
+   * Admin-only: Retrieves feedback records for a specific emotion or 'all'.
    * @param {string} emotion
    * @param {string} [statusFilter] 'pending' | 'approved' | 'rejected' | 'all'
+   * @param {string} [sourceFilter] 'upload' | 'camera' | 'live_snapshot' | 'all'
    * @param {number} [limit=100]
    * @param {number} [offset=0]
-   * @returns {Promise<{emotion: string, status_filter: string|null, total: number, items: Array}>}
+   * @returns {Promise<{emotion: string, status_filter: string|null, source_filter: string|null, total: number, items: Array}>}
    */
-  getReviewByEmotion: async (emotion, statusFilter = null, limit = 100, offset = 0) => {
+  getReviewByEmotion: async (emotion, statusFilter = null, sourceFilter = null, limit = 100, offset = 0) => {
     const params = new URLSearchParams();
     if (statusFilter && statusFilter !== 'all') {
       params.append('status', statusFilter);
+    }
+    if (sourceFilter && sourceFilter !== 'all') {
+      params.append('source', sourceFilter);
     }
     params.append('limit', String(limit));
     params.append('offset', String(offset));

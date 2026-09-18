@@ -371,6 +371,7 @@ def test_feedback_image_missing_returns_404(client_with_db, test_db_session):
     assert res.status_code == 404
 
 
+
 def test_feedback_image_path_traversal_rejected(client_with_db, test_db_session):
     """Path traversal sequences in image filename are rejected with 400."""
     admin = User(email="img_admin_sec@example.com", password_hash="pw", role="admin", is_active=True)
@@ -383,5 +384,127 @@ def test_feedback_image_path_traversal_rejected(client_with_db, test_db_session)
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert res.status_code in (400, 404)
+
+
+# ==============================================================================
+# Live Camera and Source Tracking Tests
+# ==============================================================================
+
+
+def test_submit_feedback_with_source_and_face_index(client_with_db, test_db_session, isolated_feedback_service):
+    """Feedback submission accepts source ('live_snapshot', 'camera', 'upload') and face_index."""
+    payload = {
+        "feedback_type": "correct",
+        "predicted_emotion": "happy",
+        "confidence": 0.92,
+        "source": "live_snapshot",
+        "face_index": 1,
+        "notes": "Live snapshot detection",
+    }
+    response = client_with_db.post("/api/v1/feedback", json=payload)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["record_id"].startswith("fb_")
+
+
+def test_submit_feedback_invalid_source_rejected(client, isolated_feedback_service):
+    """Invalid source string is rejected with 422."""
+    payload = {
+        "feedback_type": "correct",
+        "predicted_emotion": "happy",
+        "confidence": 0.9,
+        "source": "unsupported_source_name",
+    }
+    response = client.post("/api/v1/feedback", json=payload)
+    assert response.status_code == 422
+
+
+def test_review_all_emotions_and_source_filter(client_with_db, test_db_session, isolated_feedback_service):
+    """Admin review endpoint supports emotion='all' and filtering by source."""
+    # Create test records with different sources and emotions
+    client_with_db.post(
+        "/api/v1/feedback",
+        json={
+            "feedback_type": "correct",
+            "predicted_emotion": "happy",
+            "confidence": 0.9,
+            "source": "upload",
+        },
+    )
+    client_with_db.post(
+        "/api/v1/feedback",
+        json={
+            "feedback_type": "correct",
+            "predicted_emotion": "surprise",
+            "confidence": 0.85,
+            "source": "live_snapshot",
+            "face_index": 0,
+        },
+    )
+    client_with_db.post(
+        "/api/v1/feedback",
+        json={
+            "feedback_type": "incorrect",
+            "predicted_emotion": "sad",
+            "confidence": 0.7,
+            "corrected_emotion": "neutral",
+            "source": "camera",
+        },
+    )
+
+    admin = User(email="review_filter_admin@example.com", password_hash="pw", role="admin", is_active=True)
+    test_db_session.add(admin)
+    test_db_session.commit()
+    admin_token = create_access_token(admin.id, admin.role)
+
+    # 1. Query emotion="all" without source filter
+    res_all = client_with_db.get(
+        "/api/v1/feedback/review/emotion/all",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res_all.status_code == 200
+    data_all = res_all.json()
+    assert data_all["total"] >= 3
+    assert data_all["emotion"] == "all"
+
+    # 2. Query emotion="all" with source="live_snapshot"
+    res_live = client_with_db.get(
+        "/api/v1/feedback/review/emotion/all?source=live_snapshot",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res_live.status_code == 200
+    data_live = res_live.json()
+    assert data_live["total"] >= 1
+    for item in data_live["items"]:
+        assert item["source"] == "live_snapshot"
+
+    # 3. Query specific emotion with source="camera"
+    res_cam = client_with_db.get(
+        "/api/v1/feedback/review/emotion/sad?source=camera",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res_cam.status_code == 200
+    data_cam = res_cam.json()
+    assert data_cam["total"] >= 1
+    assert data_cam["items"][0]["source"] == "camera"
+    assert data_cam["items"][0]["predicted_emotion"] == "sad"
+
+    # 4. Pagination: limit=1, offset=0 vs offset=1
+    res_p1 = client_with_db.get(
+        "/api/v1/feedback/review/emotion/all?limit=1&offset=0",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    res_p2 = client_with_db.get(
+        "/api/v1/feedback/review/emotion/all?limit=1&offset=1",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res_p1.status_code == 200 and res_p2.status_code == 200
+    d1 = res_p1.json()
+    d2 = res_p2.json()
+    assert len(d1["items"]) == 1
+    assert len(d2["items"]) == 1
+    assert d1["items"][0]["id"] != d2["items"][0]["id"]
+
 
 

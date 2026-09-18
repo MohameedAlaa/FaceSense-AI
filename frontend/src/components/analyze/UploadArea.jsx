@@ -4,6 +4,7 @@ import Button from '../common/Button';
 export default function UploadArea({
   onImageSelect,
   onStartCamera,
+  onStartLive,
 }) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
@@ -76,19 +77,19 @@ export default function UploadArea({
       </div>
 
       <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-[#F8FAFC]">
-        Analyze an image
+        Analyze Facial Expressions
       </h3>
       <p className="text-xs sm:text-sm text-slate-500 dark:text-[#94A3B8] max-w-sm mt-1 mb-6 leading-relaxed">
-        Upload a photo or use live webcam to detect faces and classify facial expressions.
+        Choose an analysis mode: upload a photo, take a camera snapshot, or run live camera detection.
       </p>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 w-full max-w-xs sm:max-w-none">
+      <div className="flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm sm:max-w-none">
         <Button
           variant="primary"
           icon="upload"
           onClick={() => fileInputRef.current?.click()}
           id="btn-upload-image"
-          className="min-h-[44px] px-5"
+          className="min-h-[44px] px-4"
         >
           Upload Image
         </Button>
@@ -98,14 +99,24 @@ export default function UploadArea({
           icon="photo_camera"
           onClick={onStartCamera}
           id="btn-use-camera"
-          className="min-h-[44px] px-5"
+          className="min-h-[44px] px-4"
         >
-          Use Camera
+          Take Photo
+        </Button>
+
+        <Button
+          variant="outline"
+          icon="videocam"
+          onClick={onStartLive}
+          id="btn-live-camera"
+          className="min-h-[44px] px-4 border-[#22D3EE]/40 text-[#0891B2] dark:text-[#22D3EE] hover:bg-[#22D3EE]/10"
+        >
+          Live Camera
         </Button>
       </div>
 
       <div className="mt-8 flex flex-col sm:flex-row items-center gap-2 text-[11px] text-slate-400 dark:text-[#64748B] font-mono text-center">
-        <span>Supported: JPG, JPEG, PNG, WebP, Camera Capture</span>
+        <span>Modes: Upload Image • Take Photo • Live Camera</span>
         <span className="hidden sm:inline">•</span>
         <span>Max file size: 10MB</span>
       </div>

@@ -52,10 +52,11 @@ class FeedbackService:
         2. Primary write: Appends record to JSONL via FeedbackCollector.
         3. Secondary write: Inserts record into database if session is provided.
         """
+        source_val = str(request.source).strip().lower() if request.source else "upload"
         metadata: Dict[str, Any] = {}
         if request.notes:
             metadata["notes"] = request.notes
-        metadata["source"] = "api_v1"
+        metadata["source"] = source_val
         if user_id is not None:
             metadata["user_id"] = user_id
         if request.face_index is not None:
@@ -112,6 +113,8 @@ class FeedbackService:
                 db_record = FeedbackRecord(
                     feedback_id=record_id,
                     user_id=user_id,
+                    source=source_val,
+                    face_index=request.face_index,
                     state=record.get("state", fb_state.value),
                     predicted_emotion=record.get("predicted_emotion", request.predicted_emotion),
                     confidence=float(record.get("confidence", request.confidence)),
@@ -125,7 +128,7 @@ class FeedbackService:
                 db.add(db_record)
                 db.commit()
                 db.refresh(db_record)
-                logger.info("Feedback persisted to database: %s (id=%s)", record_id, db_record.id)
+                logger.info("Feedback persisted to database: %s (id=%s, source=%s)", record_id, db_record.id, source_val)
             except Exception as e:
                 db.rollback()
                 logger.warning(
@@ -310,21 +313,27 @@ class FeedbackService:
         self,
         emotion: str,
         status_filter: Optional[str] = None,
+        source_filter: Optional[str] = None,
         limit: int = 100,
         offset: int = 0,
         db: Optional[Session] = None,
     ) -> Dict[str, Any]:
         """
-        Lists feedback records for a specific emotion, optionally filtered by review_status.
+        Lists feedback records for a specific emotion or 'all', optionally filtered by review_status and source.
         """
         emo_clean = emotion.strip().lower()
         st_clean = status_filter.strip().lower() if status_filter else None
+        src_clean = source_filter.strip().lower() if source_filter else None
 
         if db is not None:
             try:
-                query = select(FeedbackRecord).where(func.lower(FeedbackRecord.predicted_emotion) == emo_clean)
+                query = select(FeedbackRecord)
+                if emo_clean != "all":
+                    query = query.where(func.lower(FeedbackRecord.predicted_emotion) == emo_clean)
                 if st_clean and st_clean != "all":
                     query = query.where(func.lower(FeedbackRecord.review_status) == st_clean)
+                if src_clean and src_clean != "all":
+                    query = query.where(func.lower(FeedbackRecord.source) == src_clean)
 
                 total_stmt = select(func.count()).select_from(query.subquery())
                 total = db.scalar(total_stmt) or 0
@@ -337,6 +346,7 @@ class FeedbackService:
                 return {
                     "emotion": emo_clean,
                     "status_filter": st_clean,
+                    "source_filter": src_clean,
                     "total": total,
                     "items": items,
                 }
@@ -347,12 +357,18 @@ class FeedbackService:
         all_records = self.collector.load_feedback_records()
         matched = []
         for r in all_records:
-            if str(r.get("predicted_emotion", "")).lower() == emo_clean:
+            pred_match = (emo_clean == "all") or (str(r.get("predicted_emotion", "")).lower() == emo_clean)
+            if pred_match:
                 rec_st = str(r.get("review_status", "pending")).lower()
-                if not st_clean or st_clean == "all" or rec_st == st_clean:
+                status_match = (not st_clean or st_clean == "all" or rec_st == st_clean)
+                rec_src = str(r.get("source") or (r.get("metadata") or {}).get("source", "upload")).lower()
+                source_match = (not src_clean or src_clean == "all" or rec_src == src_clean)
+                if status_match and source_match:
                     rec_copy = dict(r)
                     if "review_status" not in rec_copy:
                         rec_copy["review_status"] = "pending"
+                    rec_copy.setdefault("source", rec_src)
+                    rec_copy.setdefault("face_index", r.get("face_index") or (r.get("metadata") or {}).get("face_index"))
                     matched.append(rec_copy)
 
         total = len(matched)
@@ -360,6 +376,7 @@ class FeedbackService:
         return {
             "emotion": emo_clean,
             "status_filter": st_clean,
+            "source_filter": src_clean,
             "total": total,
             "items": sliced,
         }

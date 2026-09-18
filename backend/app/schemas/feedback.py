@@ -33,6 +33,21 @@ class FeedbackCreateRequest(BaseModel):
         ge=0,
         description="Optional 0-based index of the detected face",
     )
+    source: Optional[str] = Field(
+        "upload",
+        description="Ingestion origin: 'upload', 'camera', or 'live_snapshot'",
+    )
+
+    @field_validator("source")
+    @classmethod
+    def validate_source(cls, v: Optional[str]) -> str:
+        if v is None:
+            return "upload"
+        valid_sources = {"upload", "camera", "live_snapshot"}
+        v_clean = v.strip().lower()
+        if v_clean not in valid_sources:
+            raise ValueError(f"source must be one of {sorted(valid_sources)}")
+        return v_clean
 
     @field_validator("bounding_box")
     @classmethod
@@ -132,6 +147,8 @@ class FeedbackReviewItem(BaseModel):
     final_label: Optional[str] = None
     reviewed_at: Optional[str] = None
     reviewed_by_id: Optional[int] = None
+    source: str = "upload"
+    face_index: Optional[int] = None
     created_at: Optional[str] = None
 
 
@@ -155,6 +172,7 @@ class FeedbackReviewOverviewResponse(BaseModel):
 class FeedbackReviewListResponse(BaseModel):
     emotion: str
     status_filter: Optional[str] = None
+    source_filter: Optional[str] = None
     total: int
     items: List[FeedbackReviewItem]
 
