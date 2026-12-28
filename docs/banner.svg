@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="FaceSense AI — Biometric Expression Telemetry Banner">
+  <defs>
+    <linearGradient id="bg-obsidian" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050811" />
+      <stop offset="55%" stop-color="#081022" />
+      <stop offset="100%" stop-color="#050914" />
+    </linearGradient>
+
+    <radialGradient id="glow-cyan" cx="76%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#0EA5E9" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="glow-amber" cx="18%" cy="84%" r="32%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="scan-beam-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0" />
+      <stop offset="20%" stop-color="#38BDF8" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#E0F2FE" stop-opacity="1" />
+      <stop offset="80%" stop-color="#38BDF8" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="scan-trail-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.22" />
+    </linearGradient>
+
+    <linearGradient id="wordmark-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#7DD3FC" />
+    </linearGradient>
+
+    <pattern id="lab-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#38BDF8" stroke-opacity="0.065" stroke-width="1" />
+    </pattern>
+
+    <clipPath id="viewport-clip">
+      <rect x="780" y="34" width="452" height="292" rx="16" />
+    </clipPath>
+  </defs>
+
+  <style>
+    .title {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .subtitle {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-weight: 400;
+    }
+    .mono {
+      font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .scan-group {
+      animation: scanSweep 4.8s ease-in-out infinite;
+    }
+    .pulse-cyan {
+      animation: nodePulse 2.8s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .pulse-amber {
+      animation: amberPulse 2.2s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .ring-spin {
+      animation: slowSpin 26s linear infinite;
+      transform-origin: 948px 180px;
+    }
+    .ring-spin-rev {
+      animation: slowSpinRev 34s linear infinite;
+      transform-origin: 948px 180px;
+    }
+    .status-dot {
+      animation: dotBlink 2s ease-in-out infinite;
+    }
+
+    @keyframes scanSweep {
+      0% { transform: translateY(56px); }
+      50% { transform: translateY(278px); }
+      100% { transform: translateY(56px); }
+    }
+    @keyframes nodePulse {
+      0%, 100% { opacity: 0.72; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.28); }
+    }
+    @keyframes amberPulse {
+      0%, 100% { opacity: 0.78; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.42); }
+    }
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes slowSpinRev {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes dotBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scan-group, .pulse-cyan, .pulse-amber, .ring-spin, .ring-spin-rev, .status-dot {
+        animation: none;
+      }
+      .scan-group {
+        transform: translateY(168px);
+      }
+    }
+  </style>
+
+  <!-- Canvas Base -->
+  <rect width="1280" height="360" rx="18" fill="url(#bg-obsidian)" />
+  <rect width="1280" height="360" rx="18" fill="url(#lab-grid)" />
+  <rect width="1280" height="360" rx="18" fill="url(#glow-cyan)" />
+  <rect width="1280" height="360" rx="18" fill="url(#glow-amber)" />
+  <rect x="1" y="1" width="1278" height="358" rx="17" fill="none" stroke="#1E293B" stroke-width="1.5" />
+
+  <!-- Outer Frame Corner Registration Brackets -->
+  <path d="M 22 44 L 22 22 L 44 22" fill="none" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.7" />
+  <path d="M 1258 44 L 1258 22 L 1236 22" fill="none" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.7" />
+  <path d="M 22 316 L 22 338 L 44 338" fill="none" stroke="#F59E0B" stroke-width="2" stroke-opacity="0.65" />
+  <path d="M 1258 316 L 1258 338 L 1236 338" fill="none" stroke="#F59E0B" stroke-width="2" stroke-opacity="0.65" />
+
+  <!-- =================================================================== -->
+  <!-- LEFT SIDE: EDITORIAL OPTICAL LAB TELEMETRY HEADER                   -->
+  <!-- =================================================================== -->
+  <g transform="translate(56, 46)">
+    <!-- Status Chip -->
+    <rect x="0" y="0" width="388" height="28" rx="14" fill="#0B1426" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1" />
+    <circle cx="16" cy="14" r="4" fill="#10B981" class="status-dot" />
+    <text x="29" y="18" fill="#7DD3FC" font-size="11" font-weight="600" class="mono">
+      RESIDUALEMOTIONCNN • 1,259,751 PARAMS • FER2013
+    </text>
+
+    <!-- Primary Display Wordmark -->
+    <text x="0" y="96" fill="#F8FAFC" font-size="60" class="title">
+      FaceSense <tspan fill="url(#wordmark-accent)">AI</tspan>
+    </text>
+
+    <!-- Tagline / Subtitle -->
+    <text x="2" y="132" fill="#CBD5E1" font-size="18" class="subtitle">
+      Optical Facial Expression Recognition &amp; Human-in-the-Loop Telemetry
+    </text>
+    <text x="2" y="158" fill="#94A3B8" font-size="13" class="mono">
+      PyTorch Residual CNN  |  OpenCV Haar + CLAHE  |  FastAPI + Argon2/JWT  |  React 19
+    </text>
+
+    <!-- Verified Telemetry Metric Pills -->
+    <g transform="translate(0, 194)">
+      <!-- Pill 1 -->
+      <rect x="0" y="0" width="154" height="68" rx="12" fill="#0A1224" stroke="#1E293B" stroke-width="1.2" />
+      <text x="14" y="29" fill="#38BDF8" font-size="22" font-weight="700" class="mono">62.84%</text>
+      <text x="14" y="50" fill="#94A3B8" font-size="10.5" class="mono">TEST ACCURACY</text>
+
+      <!-- Pill 2 -->
+      <rect x="168" y="0" width="154" height="68" rx="12" fill="#0A1224" stroke="#1E293B" stroke-width="1.2" />
+      <text x="182" y="29" fill="#F59E0B" font-size="22" font-weight="700" class="mono">61.43%</text>
+      <text x="182" y="50" fill="#94A3B8" font-size="10.5" class="mono">MACRO F1 SCORE</text>
+
+      <!-- Pill 3 -->
+      <rect x="336" y="0" width="154" height="68" rx="12" fill="#0A1224" stroke="#1E293B" stroke-width="1.2" />
+      <text x="350" y="29" fill="#F8FAFC" font-size="22" font-weight="700" class="mono">35,887</text>
+      <text x="350" y="50" fill="#94A3B8" font-size="10.5" class="mono">FER2013 IMAGES</text>
+
+      <!-- Pill 4 -->
+      <rect x="504" y="0" width="154" height="68" rx="12" fill="#0A1224" stroke="#1E293B" stroke-width="1.2" />
+      <text x="518" y="29" fill="#10B981" font-size="22" font-weight="700" class="mono">302</text>
+      <text x="518" y="50" fill="#94A3B8" font-size="10.5" class="mono">TEST FUNCTIONS</text>
+    </g>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- RIGHT SIDE: BIOMETRIC LANDMARK CONSTELLATION & SCANNING VIEWPORT    -->
+  <!-- =================================================================== -->
+  <rect x="780" y="34" width="452" height="292" rx="16" fill="#070D1B" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="1.2" />
+
+  <!-- Viewport Inner Reticle Brackets -->
+  <path d="M 796 66 L 796 48 L 814 48" fill="none" stroke="#38BDF8" stroke-width="2" />
+  <path d="M 1216 66 L 1216 48 L 1198 48" fill="none" stroke="#38BDF8" stroke-width="2" />
+  <path d="M 796 294 L 796 312 L 814 312" fill="none" stroke="#F59E0B" stroke-width="2" />
+  <path d="M 1216 294 L 1216 312 L 1198 312" fill="none" stroke="#F59E0B" stroke-width="2" />
+
+  <!-- Viewport Top Label -->
+  <text x="824" y="57" fill="#7DD3FC" font-size="10" font-weight="600" class="mono">
+    BIOMETRIC TOPOLOGY // 7-VECTOR LOCK
+  </text>
+
+  <!-- Clipped Optical Stage -->
+  <g clip-path="url(#viewport-clip)">
+    <!-- Rotating Orbital Calibration Rings -->
+    <circle cx="948" cy="180" r="112" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="6 8" class="ring-spin" />
+    <circle cx="948" cy="180" r="92" fill="none" stroke="#F59E0B" stroke-opacity="0.15" stroke-width="1" stroke-dasharray="2 6" class="ring-spin-rev" />
+
+    <!-- Sculpted Facial Landmark Mesh Wireframe -->
+    <g stroke="#38BDF8" stroke-width="1.15" stroke-opacity="0.58" fill="none">
+      <!-- Outer cranial + jaw contour -->
+      <polygon points="878,144 886,196 906,240 948,264 990,240 1010,196 1018,144 994,104 948,92 902,104" />
+      <!-- Internal optical triangulation -->
+      <polyline points="902,104 948,128 994,104" />
+      <line x1="948" y1="92" x2="948" y2="264" stroke-opacity="0.32" />
+      <line x1="878" y1="144" x2="948" y2="128" stroke-opacity="0.34" />
+      <line x1="1018" y1="144" x2="948" y2="128" stroke-opacity="0.34" />
+      <line x1="886" y1="196" x2="948" y2="192" stroke-opacity="0.34" />
+      <line x1="1010" y1="196" x2="948" y2="192" stroke-opacity="0.34" />
+      <line x1="906" y1="240" x2="948" y2="228" stroke-opacity="0.38" />
+      <line x1="990" y1="240" x2="948" y2="228" stroke-opacity="0.38" />
+      <!-- Left & right brow arches -->
+      <polyline points="894,142 914,132 936,138" stroke-width="1.4" />
+      <polyline points="960,138 982,132 1002,142" stroke-width="1.4" />
+      <!-- Orbital eye loops -->
+      <polygon points="898,158 916,150 934,158 916,166" stroke-width="1.45" />
+      <polygon points="962,158 980,150 998,158 980,166" stroke-width="1.45" />
+      <!-- Nasal pyramid -->
+      <polygon points="948,146 934,194 948,200 962,194" stroke-width="1.25" />
+      <!-- Lip contour -->
+      <polygon points="916,222 936,216 948,218 960,216 980,222 960,234 948,236 936,234" stroke-width="1.4" />
+      <!-- Cheekbone struts -->
+      <polyline points="878,144 898,158 886,196 916,222 906,240" stroke-opacity="0.45" />
+      <polyline points="1018,144 998,158 1010,196 980,222 990,240" stroke-opacity="0.45" />
+    </g>
+
+    <!-- Cyan Facial Landmark Constellation Nodes -->
+    <g fill="#38BDF8">
+      <circle cx="948" cy="92" r="2.8" class="pulse-cyan" />
+      <circle cx="902" cy="104" r="2.5" />
+      <circle cx="994" cy="104" r="2.5" />
+      <circle cx="878" cy="144" r="2.6" />
+      <circle cx="1018" cy="144" r="2.6" />
+      <circle cx="916" cy="158" r="3.4" class="pulse-cyan" />
+      <circle cx="980" cy="158" r="3.4" class="pulse-cyan" />
+      <circle cx="948" cy="192" r="3.2" class="pulse-cyan" />
+      <circle cx="916" cy="222" r="2.8" />
+      <circle cx="948" cy="264" r="2.8" />
+      <circle cx="886" cy="196" r="2.4" />
+      <circle cx="1010" cy="196" r="2.4" />
+    </g>
+
+    <!-- Biometric Amber Focal Synaptic Beacons -->
+    <g>
+      <circle cx="980" cy="222" r="10" fill="none" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="1.2" class="pulse-amber" />
+      <circle cx="980" cy="222" r="4" fill="#F59E0B" class="pulse-amber" />
+      <circle cx="936" cy="138" r="3.5" fill="#F59E0B" class="pulse-amber" />
+    </g>
+
+    <!-- Animated Horizontal Optical Laser Scan Beam -->
+    <g class="scan-group">
+      <rect x="812" y="-26" width="272" height="26" fill="url(#scan-trail-grad)" />
+      <line x1="812" y1="0" x2="1084" y2="0" stroke="url(#scan-beam-grad)" stroke-width="2.2" />
+    </g>
+  </g>
+
+  <!-- Right-Side Per-Class F1 Mini Telemetry Readout inside Viewport -->
+  <g transform="translate(1092, 92)" class="mono">
+    <text x="0" y="0" fill="#64748B" font-size="9.5" font-weight="600">TOP TEST F1</text>
+
+    <!-- Happy -->
+    <text x="0" y="26" fill="#E2E8F0" font-size="10">HAPPY</text>
+    <text x="116" y="26" fill="#38BDF8" font-size="10" text-anchor="end">84.2%</text>
+    <rect x="0" y="32" width="116" height="4" rx="2" fill="#1E293B" />
+    <rect x="0" y="32" width="98" height="4" rx="2" fill="#38BDF8" />
+
+    <!-- Surprise -->
+    <text x="0" y="58" fill="#E2E8F0" font-size="10">SURPRISE</text>
+    <text x="116" y="58" fill="#38BDF8" font-size="10" text-anchor="end">76.4%</text>
+    <rect x="0" y="64" width="116" height="4" rx="2" fill="#1E293B" />
+    <rect x="0" y="64" width="88" height="4" rx="2" fill="#38BDF8" />
+
+    <!-- Disgust -->
+    <text x="0" y="90" fill="#E2E8F0" font-size="10">DISGUST</text>
+    <text x="116" y="90" fill="#F59E0B" font-size="10" text-anchor="end">67.5%</text>
+    <rect x="0" y="96" width="116" height="4" rx="2" fill="#1E293B" />
+    <rect x="0" y="96" width="78" height="4" rx="2" fill="#F59E0B" />
+
+    <!-- Neutral -->
+    <text x="0" y="122" fill="#E2E8F0" font-size="10">NEUTRAL</text>
+    <text x="116" y="122" fill="#38BDF8" font-size="10" text-anchor="end">60.3%</text>
+    <rect x="0" y="128" width="116" height="4" rx="2" fill="#1E293B" />
+    <rect x="0" y="128" width="70" height="4" rx="2" fill="#38BDF8" />
+
+    <!-- Threshold badge -->
+    <rect x="0" y="152" width="116" height="36" rx="8" fill="#0B1426" stroke="#1E293B" stroke-width="1" />
+    <text x="10" y="168" fill="#94A3B8" font-size="8.5">UNCERTAIN GATE</text>
+    <text x="10" y="182" fill="#10B981" font-size="10.5" font-weight="700">τ = 0.50 ACTIVE</text>
+  </g>
+
+  <!-- Viewport Bottom Status -->
+  <text x="824" y="308" fill="#64748B" font-size="9.5" class="mono">
+    48×48 GRAYSCALE  •  LOSS 1.0020  •  EPOCH 39
+  </text>
+</svg>

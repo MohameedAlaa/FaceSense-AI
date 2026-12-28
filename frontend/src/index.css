@@ -8,7 +8,16 @@
     --color-primary-hover: #5B52EE;
     --color-secondary: #8B5CF6;
     --color-accent: #22D3EE;
-    
+
+    /* Optical Neural Lab Telemetry Tokens */
+    --optical-cyan: #38BDF8;
+    --optical-cyan-bright: #7DD3FC;
+    --optical-amber: #F59E0B;
+    --optical-emerald: #10B981;
+    --obsidian-deep: #050811;
+    --obsidian-surface: #0A1020;
+    --obsidian-elevated: #0F172A;
+
     /* Light Mode Tokens */
     --bg-base: #F7F7FC;
     --bg-surface: #FFFFFF;
@@ -38,6 +47,10 @@
     box-sizing: border-box;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   html, body {
     margin: 0;
     padding: 0;
@@ -52,6 +65,16 @@
     display: flex;
     flex-direction: column;
   }
+}
+
+/* Typography utilities */
+.font-display {
+  font-family: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom Scrollbars */
@@ -92,9 +115,34 @@
   background-size: 20px 20px;
 }
 
+/* Optical Neural Lab Calibration Grid (Obsidian Hero) */
+.optical-lab-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.optical-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0.03) 0px,
+    rgba(56, 189, 248, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
 /* Reticle brackets helper */
 .reticle-corner {
   position: absolute;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

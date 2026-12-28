@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import ImageViewer from '../components/analyze/ImageViewer';
 import UploadArea from '../components/analyze/UploadArea';
 import CameraCapture from '../components/analyze/CameraCapture';
@@ -42,6 +43,30 @@ export default function AnalyzePage() {
   const [submittingFaceId, setSubmittingFaceId] = useState(null);
   const [activeMode, setActiveMode] = useState('upload'); // 'upload' | 'camera' | 'live'
   const [feedbackSource, setFeedbackSource] = useState('upload'); // 'upload' | 'camera' | 'live_snapshot'
+  const workspaceRef = useRef(null);
+
+  // Fast, crisp (<220ms) non-blocking mount entrance that clears transforms immediately
+  useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion || !workspaceRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.from('.analyze-enter', {
+        y: 6,
+        opacity: 0,
+        duration: 0.19,
+        stagger: 0.03,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, workspaceRef);
+
+    return () => ctx.revert();
+  }, []);
 
   // Fetch real model metadata on mount
   useEffect(() => {
@@ -1000,7 +1025,7 @@ export default function AnalyzePage() {
   };
 
   return (
-    <div className="w-full max-w-full min-w-0 bg-[#F7F7FC] dark:bg-[#0B1020]">
+    <div ref={workspaceRef} className="w-full max-w-full min-w-0 bg-[#F7F7FC] dark:bg-[#0B1020]">
       {/* Toast notifications */}
       <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
 
@@ -1010,7 +1035,7 @@ export default function AnalyzePage() {
       {/* ========================================================================= */}
       <div className="hidden lg:flex lg:flex-row h-full w-full min-w-0 overflow-hidden">
         {/* Left Canvas Pane */}
-        <section className="flex-1 flex flex-col p-6 overflow-y-auto min-w-0 gap-4">
+        <section className="analyze-enter flex-1 flex flex-col p-6 overflow-y-auto min-w-0 gap-4">
           {renderModeSwitcher()}
           {renderControlBar(false)}
           <div className="flex-1 flex flex-col min-h-0 min-w-0">
@@ -1020,7 +1045,7 @@ export default function AnalyzePage() {
         </section>
 
         {/* Right Inspector Dock */}
-        <aside className="w-96 bg-white dark:bg-[#12182B] border-l border-slate-200 dark:border-[#1E294B] flex flex-col p-5 overflow-y-auto shrink-0 gap-4 min-w-0">
+        <aside className="analyze-enter w-96 bg-white dark:bg-[#12182B] border-l border-slate-200 dark:border-[#1E294B] flex flex-col p-5 overflow-y-auto shrink-0 gap-4 min-w-0">
           {renderResultsDockContent()}
         </aside>
       </div>
@@ -1029,7 +1054,7 @@ export default function AnalyzePage() {
       {/* MOBILE & TABLET WORKSPACE (< lg, < 1024px: 375px, 390px, 430px, 768px, 834px) */}
       {/* Genuine single-column workflow with natural page scrolling & zero traps.  */}
       {/* ========================================================================= */}
-      <div className="lg:hidden flex flex-col w-full min-w-0 p-3 sm:p-5 gap-4 pb-28 sm:pb-32">
+      <div className="analyze-enter lg:hidden flex flex-col w-full min-w-0 p-3 sm:p-5 gap-4 pb-28 sm:pb-32">
         {renderModeSwitcher()}
         {analysisState === 'RESULTS' ? (
           /* Exact Mobile RESULTS Order:
