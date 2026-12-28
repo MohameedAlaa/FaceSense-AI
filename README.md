@@ -180,8 +180,10 @@ FaceSense-AI/
 git clone https://github.com/MohameedAlaa/FaceSense-AI.git
 cd FaceSense-AI
 
-# Activate virtual environment
+# Create the virtual environment and install the packages
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 
 # Copy environment template and generate a strong JWT secret
 Copy-Item .env.example .env

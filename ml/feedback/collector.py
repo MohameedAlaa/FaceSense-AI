@@ -344,6 +344,7 @@ class FeedbackCollector:
             "corrected_emotion",
             "timestamp",
             "model_version",
+            "source",
             "metadata",
         ]
 
