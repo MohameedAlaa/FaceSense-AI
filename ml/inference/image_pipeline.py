@@ -115,7 +115,7 @@ class ImageInferencePipeline:
         Args:
             image_input: File path, PIL Image, or numpy array.
             margin_ratio: Margin to add around bounding box when cropping faces.
-            fallback_to_full_frame: If True and no faces are detected by Haar cascade,
+            fallback_to_full_frame: If True and no faces are detected,
                                    treats the entire image as a single face [0, 0, W, H].
 
         Returns:

@@ -6,7 +6,6 @@ from backend.app.core.config import settings
 
 
 async def validate_image_file(file: UploadFile, max_bytes: int = None) -> bytes:
-    from backend.app.services.prediction_service import ImageDecodeError
     if max_bytes is None:
         max_bytes = settings.MAX_IMAGE_UPLOAD_MB * 1024 * 1024
 
@@ -25,13 +24,6 @@ async def validate_image_file(file: UploadFile, max_bytes: int = None) -> bytes:
         file_bytes[0:4] == b'RIFF' and file_bytes[8:12] == b'WEBP'  # WEBP
     ):
         raise HTTPException(status_code=400, detail="Invalid image content (magic bytes mismatch)")
-
-    # Attempt to decode it using OpenCV to ensure it's a valid, non-corrupted image
-    np_img = np.frombuffer(file_bytes, np.uint8)
-    img_bgr = cv2.imdecode(np_img, cv2.IMREAD_COLOR)
-
-    if img_bgr is None or img_bgr.size == 0:
-        raise ImageDecodeError("Failed to decode uploaded image. File may be corrupted.")
 
     return file_bytes
 
@@ -55,8 +47,10 @@ def validate_image_bytes(image_bytes: bytes, max_bytes: int = None) -> np.ndarra
     ):
         raise ValueError("Invalid image content: not a supported JPEG, PNG, or WebP format.")
 
-    np_img = np.frombuffer(image_bytes, np.uint8)
-    img_bgr = cv2.imdecode(np_img, cv2.IMREAD_COLOR)
+    try:
+        img_bgr = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error:  # also raised for images over OPENCV_IO_MAX_IMAGE_PIXELS
+        img_bgr = None
 
     if img_bgr is None or img_bgr.size == 0:
         raise ValueError("Failed to decode image data: file may be corrupted or truncated.")

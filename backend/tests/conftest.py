@@ -1,3 +1,4 @@
+import backend.app  # noqa: F401  (sets OpenCV's image limit; must run before cv2 is imported)
 import io
 import tempfile
 from pathlib import Path

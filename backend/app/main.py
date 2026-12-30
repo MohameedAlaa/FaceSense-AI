@@ -1,8 +1,10 @@
+import logging
 from typing import Optional
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.app.db.session import get_db, check_db_connection
@@ -15,6 +17,8 @@ from backend.app.services.prediction_service import (
     NoFaceDetectedError,
     BackendError,
 )
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -70,6 +74,15 @@ async def generic_backend_exception_handler(request: Request, exc: BackendError)
     return JSONResponse(
         status_code=500,
         content={"error": "BackendError", "detail": str(exc)},
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_exception_handler(request: Request, exc: SQLAlchemyError):
+    logger.error("Database error on %s: %s", request.url.path, type(exc).__name__)
+    return JSONResponse(
+        status_code=503,
+        content={"error": "DatabaseUnavailable", "detail": "The database is not responding. Try again in a minute."},
     )
 
 

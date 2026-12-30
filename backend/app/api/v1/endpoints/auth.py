@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
 from backend.app.core.security import create_access_token
-from backend.app.db.session import get_db
+from backend.app.db.session import require_db
 from backend.app.schemas.auth import (
     AdminBootstrapRequest,
     UserRegisterRequest,
@@ -28,7 +28,7 @@ router = APIRouter()
 @router.post("/register", response_model=UserResponse, dependencies=[Depends(rate_limit_auth)])
 def register(
     *,
-    db: Session = Depends(get_db),
+    db: Session = Depends(require_db),
     request: UserRegisterRequest,
 ) -> Any:
     """Register a new user account with role='user'.
@@ -53,7 +53,7 @@ def register(
 )
 def admin_bootstrap(
     *,
-    db: Session = Depends(get_db),
+    db: Session = Depends(require_db),
     request: AdminBootstrapRequest,
 ) -> Any:
     """Create the initial admin account (one-time operation).
@@ -76,7 +76,7 @@ def admin_bootstrap(
 
     # 2. Constant-time comparison to prevent timing-based key oracle attacks
     provided_key = request.bootstrap_key
-    keys_match = hmac.compare_digest(configured_key, provided_key)
+    keys_match = hmac.compare_digest(configured_key.encode(), provided_key.encode())
     if not keys_match:
         # Log a warning without ever recording the submitted key value
         logger.warning("Admin bootstrap attempt rejected: incorrect bootstrap key supplied.")
@@ -99,7 +99,7 @@ def admin_bootstrap(
 
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(rate_limit_auth)])
 def login(
-    db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()
+    db: Session = Depends(require_db), form_data: OAuth2PasswordRequestForm = Depends()
 ) -> Any:
     """OAuth2 compatible token login, get an access token for future requests."""
     user = auth_service.authenticate_user(

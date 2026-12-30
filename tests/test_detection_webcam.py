@@ -33,10 +33,8 @@ class TestFaceDetectionAndWebcam(unittest.TestCase):
         cls.real_img_path = next(cls.test_data_dir.rglob("*.jpg"))
 
     def test_detector_initialization(self):
-        """Verify FaceDetector initializes and loads Haar Cascade."""
-        self.assertIsNotNone(self.detector.face_cascade)
-        self.assertFalse(self.detector.face_cascade.empty())
-        self.assertTrue(Path(self.detector.cascade_path).exists())
+        """Verify FaceDetector loads its network."""
+        self.assertFalse(self.detector._net.empty())
 
     def test_empty_and_invalid_frame_handling(self):
         """Verify detector handles None, empty arrays, or invalid dimensions without crashing."""
@@ -50,12 +48,12 @@ class TestFaceDetectionAndWebcam(unittest.TestCase):
         # Create a synthetic image canvas containing real FER2013 face pasted in the center
         fer_face = cv2.imread(str(self.real_img_path))
         canvas = np.full((300, 300, 3), 128, dtype=np.uint8)
-        # Upscale face so Haar Cascade can detect easily (min size 30x30)
+        # Upscale face so the detector finds it easily
         face_upscaled = cv2.resize(fer_face, (150, 150))
         canvas[75:225, 75:225] = face_upscaled
 
         bboxes = self.detector.detect_faces(canvas)
-        # Even if Haar cascade on low-res FER image returns 0 or 1 face, test return type constraints
+        # A low-res FER image may give 0 or 1 face; test the return types either way
         self.assertIsInstance(bboxes, list)
         for bbox in bboxes:
             self.assertEqual(len(bbox), 4)
@@ -327,49 +325,6 @@ class TestFaceDetectionAndWebcam(unittest.TestCase):
 
     # ── Input Downscaling Optimization & Regression Tests ──────────
 
-    def test_image_smaller_or_equal_max_dimension_bypasses_resize(self):
-        """Verify images with max dimension <= 640px are not resized."""
-        from unittest.mock import patch
-
-        img_640x480 = np.full((480, 640, 3), 128, dtype=np.uint8)
-        img_320x240 = np.full((240, 320, 3), 128, dtype=np.uint8)
-
-        with patch("cv2.resize", wraps=cv2.resize) as spy_resize:
-            self.detector.detect_faces(img_640x480)
-            self.detector.detect_faces(img_320x240)
-            # Neither image should trigger detector-input downscaling resize
-            self.assertEqual(spy_resize.call_count, 0)
-
-    def test_image_greater_than_max_dimension_triggers_downscaling(self):
-        """Verify images with max dimension > 640px trigger proportional downscaling."""
-        from unittest.mock import patch
-
-        img_1280x720 = np.full((720, 1280, 3), 128, dtype=np.uint8)
-
-        with patch("cv2.resize", wraps=cv2.resize) as spy_resize:
-            self.detector.detect_faces(img_1280x720)
-            # cv2.resize should be called exactly once for downscaling
-            self.assertEqual(spy_resize.call_count, 1)
-            call_args = spy_resize.call_args[0]
-            # Verify target size (new_w, new_h) = (640, 360)
-            target_size = call_args[1]
-            self.assertEqual(target_size, (640, 360))
-
-    def test_aspect_ratio_preservation_non_standard_resolution(self):
-        """Verify non-standard aspect ratios are scaled proportionally without distortion."""
-        from unittest.mock import patch
-
-        # 1200x400 (3:1 aspect ratio)
-        img_wide = np.full((400, 1200, 3), 128, dtype=np.uint8)
-
-        with patch("cv2.resize", wraps=cv2.resize) as spy_resize:
-            self.detector.detect_faces(img_wide)
-            self.assertEqual(spy_resize.call_count, 1)
-            target_size = spy_resize.call_args[0][1]
-            # 640 max dim -> (640, 213)
-            self.assertEqual(target_size[0], 640)
-            self.assertEqual(target_size[1], int(round(400 * (640 / 1200))))
-
     def test_original_input_image_not_mutated(self):
         """Verify detect_faces does not mutate the input array in-place."""
         img = np.random.randint(0, 256, (720, 1280, 3), dtype=np.uint8)
@@ -436,25 +391,24 @@ class TestFaceDetectionAndWebcam(unittest.TestCase):
         bboxes = self.detector.detect_faces(blank)
         self.assertEqual(bboxes, [])
 
-    def test_custom_and_disabled_max_detector_dim(self):
-        """Verify configurable max_detector_dim parameter behavior."""
-        from unittest.mock import patch
+    def test_small_and_tilted_faces_are_found_once(self):
+        """The Haar cascade this replaced found none of these."""
+        photo = cv2.imread(str(PROJECT_ROOT / "frontend" / "public" / "multi_face_sample.jpg"))
+        small = np.full((900, 1600, 3), 150, np.uint8)
+        small[300:480, 200:520] = cv2.resize(photo, (320, 180), interpolation=cv2.INTER_AREA)
+        self.assertEqual(len(self.detector.detect_faces(small)), 2)
 
-        # Disabled downscaling
-        detector_disabled = FaceDetector(max_detector_dim=None)
-        img_large = np.full((720, 1280, 3), 128, dtype=np.uint8)
+        h, w = photo.shape[:2]
+        for angle in (-20, 20):
+            turn = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 0.8)
+            tilted = cv2.warpAffine(photo, turn, (w, h), borderMode=cv2.BORDER_REPLICATE)
+            self.assertEqual(len(self.detector.detect_faces(tilted)), 2, f"tilt {angle}")
 
-        with patch("cv2.resize", wraps=cv2.resize) as spy_resize:
-            detector_disabled.detect_faces(img_large)
-            self.assertEqual(spy_resize.call_count, 0)
-
-        # Custom smaller dimension
-        detector_custom = FaceDetector(max_detector_dim=320)
-        with patch("cv2.resize", wraps=cv2.resize) as spy_resize:
-            detector_custom.detect_faces(img_large)
-            self.assertEqual(spy_resize.call_count, 1)
-            target_size = spy_resize.call_args[0][1]
-            self.assertEqual(target_size, (320, 180))
+    def test_crop_is_square_even_at_the_border(self):
+        frame = np.zeros((100, 200, 3), np.uint8)
+        for box in ((0, 0, 40, 60), (170, 50, 30, 50), (80, 10, 90, 90)):
+            crop = self.detector.crop_face(frame, box, margin_ratio=0.05)
+            self.assertEqual(crop.shape[0], crop.shape[1])
 
 
 if __name__ == "__main__":

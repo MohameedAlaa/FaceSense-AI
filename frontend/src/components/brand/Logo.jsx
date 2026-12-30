@@ -1,62 +1,12 @@
-import React from 'react';
-import LogoSymbol from './LogoSymbol';
-
-/**
- * Approved FaceSense Brand Logo
- * Variants:
- * - 'full': Symbol + 'FaceSense' wordmark + 'PEOPLE IN FOCUS' tagline
- * - 'compact': Symbol + 'FaceSense' wordmark
- * - 'icon': Symbol only
- * - 'monochrome': Black or White depending on container text color
- */
-export default function Logo({
-  variant = 'compact',
-  size = 'md',
-  monochrome = false,
-  className = '',
-  symbolClassName = '',
-}) {
-  const sizeMap = {
-    sm: { symbol: 'w-6 h-6', title: 'text-base', sub: 'text-[8px]' },
-    md: { symbol: 'w-8 h-8', title: 'text-lg', sub: 'text-[9px]' },
-    lg: { symbol: 'w-10 h-10', title: 'text-2xl', sub: 'text-[11px]' },
-    xl: { symbol: 'w-14 h-14', title: 'text-3xl', sub: 'text-[13px]' },
-  };
-
-  const selectedSize = sizeMap[size] || sizeMap.md;
-
-  if (variant === 'icon') {
-    return (
-      <div className={`inline-flex items-center justify-center ${className}`}>
-        <LogoSymbol 
-          className={symbolClassName || selectedSize.symbol} 
-          monochrome={monochrome} 
-        />
-      </div>
-    );
-  }
-
+export default function Logo() {
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      <LogoSymbol 
-        className={symbolClassName || selectedSize.symbol} 
-        monochrome={monochrome} 
-      />
-      <div className="flex flex-col leading-none">
-        <div className={`tracking-tight ${selectedSize.title} ${monochrome ? 'text-current' : 'text-[#0F172A] dark:text-[#F8FAFC]'}`}>
-          <span className="font-bold">Face</span>
-          <span className="font-medium">Sense</span>
-        </div>
-        {variant === 'full' && (
-          <span 
-            className={`font-semibold tracking-[0.24em] mt-1 uppercase ${selectedSize.sub} ${
-              monochrome ? 'text-current opacity-70' : 'text-[#64748B] dark:text-[#94A3B8]'
-            }`}
-          >
-            People in Focus
-          </span>
-        )}
-      </div>
-    </div>
+    <span className="inline-flex items-center gap-1.5 text-xl font-extrabold [font-stretch:75%]">
+      <svg className="size-8 text-wax" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+        <path d="M58 12C63 17 68 24 67 31C66 38 69 41 71 44C73 47 70 51 68 53C67 54 67 56 68 58C69 60 67 65 65 67C63 69 64 73 66 75C66.5 75.8 67 76.5 66 77.5C64 79 59 81 54 80C48 79 46 72 47 65C47.8 59 47 52 46 47C45 37 49 22 58 12Z" />
+        <path d="M48 24C33 25 21 37 21 52C21 67 32 79 47 79C50 79 52 76.5 50 74C48 71.5 45 71 43 70C33 66 28 58 29 48C30 38 37 31 47 31C50 31 52 28.5 51 26C50 24.5 49 24 48 24Z" />
+        <circle cx="40" cy="52" r="7.5" />
+      </svg>
+      FaceSense
+    </span>
   );
 }

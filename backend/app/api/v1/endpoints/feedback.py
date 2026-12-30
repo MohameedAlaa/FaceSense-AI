@@ -1,16 +1,17 @@
 from typing import Optional
 from pathlib import Path
 from fastapi import APIRouter, Depends, Request, HTTPException, Query, Path as FPath, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
-from backend.app.db.session import get_db
+from backend.app.db.session import get_db, require_db
 from backend.app.models.user import User
-from backend.app.core.dependencies import get_optional_current_user, require_admin
+from backend.app.core.dependencies import get_current_active_user, get_optional_current_user, require_admin
 from backend.app.core.rate_limit import rate_limit_feedback
 from backend.app.schemas.feedback import (
     FeedbackCreateRequest,
     FeedbackCreateResponse,
+    FeedbackHistoryResponse,
     FeedbackStatsResponse,
     FeedbackReviewOverviewResponse,
     FeedbackReviewListResponse,
@@ -24,6 +25,22 @@ router = APIRouter()
 
 MAX_FEEDBACK_REQUEST_BYTES = 4 * 1024 * 1024  # 4 MB payload guard
 VALID_FER2013_EMOTIONS = {"angry", "disgust", "fear", "happy", "neutral", "sad", "surprise"}
+
+
+def _local_image(name: str) -> Optional[Path]:
+    base = (settings.FEEDBACK_DIR / "images").resolve()
+    path = (base / name).resolve()
+    return path if path.parent == base and path.is_file() else None
+
+
+def _attach_image_urls(items: list) -> None:
+    for item in items:
+        # Stored paths may come from Windows or Linux
+        name = str(item.get("image_path") or "").replace("\\", "/").split("/")[-1]
+        available = name and (item.get("has_image") or _local_image(name))
+        item["image_url"] = f"{settings.API_V1_STR}/feedback/images/{name}" if available else None
+        # Server paths are of no use to a client
+        item["image_path"] = name or None
 
 
 def verify_feedback_payload_size(request: Request) -> None:
@@ -139,19 +156,7 @@ def get_feedback_review_by_emotion(
         db=db,
     )
 
-    # Attach image_url if image_path exists and is within outputs/feedback/images
-    base_img_dir = (settings.FEEDBACK_DIR / "images").resolve()
-    for item in result["items"]:
-        img_p = item.get("image_path")
-        if img_p:
-            clean_p = str(img_p).replace("\\", "/")
-            p_name = clean_p.split("/")[-1]
-            target_file = (base_img_dir / p_name).resolve()
-            if p_name and str(target_file).startswith(str(base_img_dir)) and target_file.is_file():
-                item["image_url"] = f"{settings.API_V1_STR}/feedback/images/{p_name}"
-            else:
-                item["image_url"] = None
-
+    _attach_image_urls(result["items"])
     return FeedbackReviewListResponse(**result)
 
 
@@ -184,26 +189,41 @@ def update_feedback_decision(
     return FeedbackReviewDecisionResponse(**res)
 
 
-@router.get(
-    "/images/{image_name}",
-    tags=["Feedback Review"],
-    dependencies=[Depends(require_admin)],
-)
+@router.get("/images/{image_name}", tags=["Feedback Review"])
 def get_feedback_image(
     image_name: str = FPath(..., description="Filename of stored feedback crop"),
+    db: Optional[Session] = Depends(get_db),
+    user: User = Depends(get_current_active_user),
 ):
     """
-    Admin-only: Safely serves stored face crop images for administrative review.
+    Serves a stored face crop to administrators and to the user who saved it.
     Guards against path traversal attacks.
     """
     if ".." in image_name or "/" in image_name or "\\" in image_name:
         raise HTTPException(status_code=400, detail="Invalid image filename.")
 
-    img_path = (settings.FEEDBACK_DIR / "images" / image_name).resolve()
-    base_dir = (settings.FEEDBACK_DIR / "images").resolve()
+    record = feedback_service.get_by_image_name(image_name, db)
+    if user.role != "admin" and (record is None or record.user_id != user.id):
+        raise HTTPException(status_code=403, detail="Not enough privileges")
 
-    if not str(img_path).startswith(str(base_dir)) or not img_path.is_file():
+    if record is not None and record.image_data:
+        return Response(record.image_data, media_type="image/jpeg")
+
+    # Records from before crops moved into the database still have their file
+    img_path = _local_image(image_name)
+    if img_path is None:
         raise HTTPException(status_code=404, detail="Image not found.")
-
     return FileResponse(path=img_path, media_type="image/jpeg")
 
+
+@router.get("/mine", response_model=FeedbackHistoryResponse, tags=["Feedback"])
+def get_my_feedback(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(require_db),
+    user: User = Depends(get_current_active_user),
+) -> FeedbackHistoryResponse:
+    """The signed-in user's own saved readings, newest first."""
+    result = feedback_service.list_for_user(user.id, limit, offset, db)
+    _attach_image_urls(result["items"])
+    return FeedbackHistoryResponse(**result)

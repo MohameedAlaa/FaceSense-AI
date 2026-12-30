@@ -29,10 +29,16 @@ export const predictApi = {
 
     const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
 
-    return request(`/predict/image${queryString}`, {
-      method: 'POST',
-      body: formData,
-    });
+    try {
+      return await request(`/predict/image${queryString}`, {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (error) {
+      // A photo without a face is an answer, not a failure
+      if (error.details?.error === 'NoFaceDetectedError') return { faces_detected: 0, predictions: [], processing_time_ms: 0 };
+      throw error;
+    }
   },
 
   /**

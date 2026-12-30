@@ -19,6 +19,17 @@ from ml.feedback.collector import FeedbackCollector, FeedbackState
 logger = logging.getLogger(__name__)
 
 
+# Crops are stored at most this large; the model reads 48x48
+MAX_CROP_SIDE = 256
+
+
+def _encode_crop(image: np.ndarray) -> bytes:
+    scale = MAX_CROP_SIDE / max(image.shape[:2])
+    if scale < 1:
+        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
+
+
 class FeedbackService:
     """
     Feedback service providing dual-write support:
@@ -70,6 +81,7 @@ class FeedbackService:
         else:
             fb_state = FeedbackState.UNCERTAIN
 
+        image_data: Optional[bytes] = None
         if request.image_base64:
             raw_b64 = request.image_base64
             if "," in raw_b64:
@@ -84,6 +96,7 @@ class FeedbackService:
             if crop_img is None or crop_img.size == 0:
                 raise ValueError("Failed to decode base64 image data into valid image: corrupted or invalid image format")
 
+            image_data = _encode_crop(crop_img)
             # 1. Primary storage: JSONL via FeedbackCollector with real face crop
             record = self.collector.save_face_crop_and_add_feedback(
                 frame_or_face=crop_img,
@@ -120,6 +133,7 @@ class FeedbackService:
                     confidence=float(record.get("confidence", request.confidence)),
                     corrected_emotion=record.get("corrected_emotion"),
                     image_path=record.get("image_path"),
+                    image_data=image_data,
                     bounding_box=record.get("bounding_box"),
                     notes=request.notes,
                     model_version=record.get("model_version"),
@@ -229,6 +243,22 @@ class FeedbackService:
             if r.get("feedback_id") == feedback_id:
                 return r
         return None
+
+    def get_by_image_name(self, image_name: str, db: Optional[Session]) -> Optional[FeedbackRecord]:
+        if db is None:
+            return None
+        return db.scalar(
+            select(FeedbackRecord).where(FeedbackRecord.image_path.endswith(image_name, autoescape=True))
+        )
+
+    def list_for_user(self, user_id: int, limit: int, offset: int, db: Session) -> Dict[str, Any]:
+        """The records one user has saved, newest first."""
+        mine = FeedbackRecord.user_id == user_id
+        records = db.scalars(
+            select(FeedbackRecord).where(mine).order_by(FeedbackRecord.id.desc()).limit(limit).offset(offset)
+        ).all()
+        total = db.scalar(select(func.count(FeedbackRecord.id)).where(mine)) or 0
+        return {"total": total, "items": [r.to_dict() for r in records]}
 
     def list_feedback(
         self,

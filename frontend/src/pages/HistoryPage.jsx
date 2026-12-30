@@ -1,42 +1,73 @@
-import React from 'react';
-import Card from '../components/common/Card';
-import Badge from '../components/common/Badge';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Button, { buttonClass } from '../components/common/Button';
+import FeedbackImage from '../components/common/FeedbackImage';
+import Waiting from '../components/common/Waiting';
+import { feedbackApi } from '../lib/api/feedback';
+
+const PAGE = 24;
+const REVIEW = { pending: 'Waiting for review', approved: 'Approved', rejected: 'Not used' };
 
 export default function HistoryPage() {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async (offset) => {
+    setBusy(true);
+    setError('');
+    try {
+      const page = await feedbackApi.getMine(PAGE, offset);
+      setItems((old) => [...old.slice(0, offset), ...page.items]);
+      setTotal(page.total);
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load(0);
+  }, [load]);
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 flex flex-col gap-6 max-w-7xl mx-auto text-left">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F8FAFC]">
-            Analysis History
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-[#94A3B8]">
-            Browse and inspect past vision telemetry sessions and verified ground-truth records.
-          </p>
-        </div>
-        <Badge variant="outline">Endpoint Pending</Badge>
+    <div className="grid gap-6">
+      <div>
+        <h1>Your labels</h1>
+        <p className="mt-2 max-w-[60ch] text-soft">Every face you labelled, newest first. Photos you only analyzed are not kept.</p>
       </div>
-
-      {/* Integration Status Notice */}
-      <Card elevation="container" className="p-8 text-center flex flex-col items-center gap-4 max-w-2xl mx-auto my-8">
-        <div className="w-14 h-14 rounded-2xl bg-[#6C63FF]/10 text-[#6C63FF] flex items-center justify-center">
-          <span className="material-symbols-outlined text-[28px]">history</span>
+      {total === 0 && (
+        <div className="grid justify-items-start gap-4">
+          <p>Nothing here yet. Analyze a photo, then tell the model what you see.</p>
+          <Link to="/analyze" className={buttonClass()}>Analyze a photo</Link>
         </div>
-        <div className="flex flex-col gap-1">
-          <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-            Historical Telemetry Logging API Not Connected
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-[#94A3B8] leading-relaxed max-w-md">
-            The FastAPI backend currently exposes inference (<code className="font-mono text-[#6C63FF]">/predict/image</code>) and feedback (<code className="font-mono text-[#6C63FF]">/feedback</code>) endpoints. Session persistence for individual historical analyses will be wired to a dedicated history endpoint in an upcoming phase.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono text-slate-400 dark:text-[#64748B] pt-4 border-t border-slate-100 dark:border-[#1E294B] w-full justify-center">
-          <span className="material-symbols-outlined text-[14px] text-[#22D3EE]">info</span>
-          <span>Zero biometric images are stored permanently without explicit consent.</span>
-        </div>
-      </Card>
+      )}
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+        {items.map((item) => (
+          <li key={item.feedback_id} className="grid content-start gap-2">
+            <FeedbackImage url={item.image_url} alt="" />
+            <div>
+              <p className="font-semibold capitalize">
+                {item.state === 'uncertain' ? "Can't tell" : item.corrected_emotion || item.predicted_emotion}
+              </p>
+              <p className="text-sm text-soft">Model said {item.predicted_emotion}</p>
+              <p className="text-sm text-soft">{REVIEW[item.review_status]}</p>
+              <p className="text-sm text-soft">{new Date(item.created_at).toLocaleDateString()}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div role="status">
+        {busy && <Waiting>Loading…</Waiting>}
+        {error && <p className="mb-4 font-semibold text-wax">{error}</p>}
+      </div>
+      {!busy && (error || items.length < total) && (
+        <Button variant="quiet" className="justify-self-start" onClick={() => load(items.length)}>
+          {error ? 'Try again' : 'Show more'}
+        </Button>
+      )}
     </div>
   );
 }

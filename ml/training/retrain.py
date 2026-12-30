@@ -182,6 +182,12 @@ def run_retraining_pipeline(
         )
         print(f"  Promotion Status:  {promotion_result['status']}")
         print(f"  Message:           {promotion_result['message']}")
+        if promotion_result["promoted"]:
+            # The API serves the ONNX file, so a promotion only takes effect once it is exported
+            from ml.models.export_onnx import export
+
+            checkpoint = Path(promotion_result["production_checkpoint"])
+            print(f"  Exported:          {export(checkpoint, checkpoint.with_name('emotion.onnx'))}")
         if promotion_result.get("backup_checkpoint"):
             print(f"  Previous Backup:   {promotion_result['backup_checkpoint']}")
     else:

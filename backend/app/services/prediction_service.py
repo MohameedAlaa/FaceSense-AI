@@ -1,5 +1,6 @@
 import time
 import logging
+import threading
 from typing import Optional, List, Tuple
 import cv2
 import numpy as np
@@ -7,9 +8,12 @@ import numpy as np
 from backend.app.core.config import settings
 from backend.app.schemas.predict import BoundingBox, FacePredictionItem, ImagePredictionResponse
 from ml.detection.detector import FaceDetector
-from ml.inference.predictor import EmotionPredictor
+from ml.inference.onnx_predictor import OnnxEmotionPredictor
 
 logger = logging.getLogger(__name__)
+
+# Larger photos are shrunk to this side before detection; boxes are returned in original pixels.
+MAX_SIDE = 1600
 
 
 class BackendError(Exception):
@@ -31,25 +35,24 @@ class ImagePredictionService:
     def __init__(
         self,
         detector: Optional[FaceDetector] = None,
-        predictor: Optional[EmotionPredictor] = None,
+        predictor: Optional[OnnxEmotionPredictor] = None,
     ):
         self._detector = detector
         self._predictor = predictor
+        # One photo at a time: several large ones at once would exhaust a 512 MB server
+        self._lock = threading.Lock()
 
     @property
     def detector(self) -> FaceDetector:
         if self._detector is None:
-            cascade_p = str(settings.HAAR_CASCADE_PATH) if settings.HAAR_CASCADE_PATH else None
-            self._detector = FaceDetector(
-                cascade_path=cascade_p
-            )
+            self._detector = FaceDetector()
         return self._detector
 
     @property
-    def predictor(self) -> EmotionPredictor:
+    def predictor(self) -> OnnxEmotionPredictor:
         if self._predictor is None:
-            self._predictor = EmotionPredictor(
-                checkpoint_path=str(settings.MODEL_CHECKPOINT_PATH),
+            self._predictor = OnnxEmotionPredictor(
+                model_path=settings.MODEL_ONNX_PATH,
                 confidence_threshold=settings.DEFAULT_CONFIDENCE_THRESHOLD,
             )
         return self._predictor
@@ -78,13 +81,28 @@ class ImagePredictionService:
         if not image_bytes:
             raise ImageDecodeError("Empty image file provided.")
 
+        with self._lock:
+            return self._predict(image_bytes, confidence_threshold, allow_fallback)
+
+    def _predict(
+        self, image_bytes: bytes, confidence_threshold: Optional[float], allow_fallback: bool
+    ) -> ImagePredictionResponse:
         start_time = time.perf_counter()
 
-        np_arr = np.frombuffer(image_bytes, dtype=np.uint8)
-        img_bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
-
+        try:
+            img_bgr = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        except cv2.error:  # also raised for images over OPENCV_IO_MAX_IMAGE_PIXELS
+            img_bgr = None
         if img_bgr is None or img_bgr.size == 0:
-            raise ImageDecodeError("Could not decode image content. Please provide a valid JPEG or PNG file.")
+            raise ImageDecodeError("This photo could not be read. Use a JPEG, PNG or WebP under 25 megapixels.")
+
+        full_h, full_w = img_bgr.shape[:2]
+        scale = max(full_h, full_w) / MAX_SIDE
+        if scale > 1:
+            size = (max(1, round(full_w / scale)), max(1, round(full_h / scale)))
+            img_bgr = cv2.resize(img_bgr, size, interpolation=cv2.INTER_AREA)
+        else:
+            scale = 1
 
         bboxes = self.detector.detect_faces(img_bgr)
         is_fallback = False
@@ -95,7 +113,7 @@ class ImagePredictionService:
                 bboxes = [(0, 0, int(w), int(h))]
                 is_fallback = True
             else:
-                raise NoFaceDetectedError("No face detected in the provided image.")
+                raise NoFaceDetectedError("No face detected in this image.")
 
         threshold = (
             confidence_threshold
@@ -118,10 +136,10 @@ class ImagePredictionService:
 
         predictions: List[FacePredictionItem] = []
         for bbox, pred_result in zip(bboxes, batch_results):
-            x, y, w, h = bbox
+            x, y, w, h = (int(v * scale) for v in bbox)
             predictions.append(
                 FacePredictionItem(
-                    box=BoundingBox(x=int(x), y=int(y), w=int(w), h=int(h)),
+                    box=BoundingBox(x=x, y=y, w=w, h=h),
                     emotion=pred_result["predicted_emotion"],
                     confidence=float(pred_result["confidence"]),
                     all_probabilities={

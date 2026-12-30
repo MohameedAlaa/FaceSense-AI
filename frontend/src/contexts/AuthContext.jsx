@@ -9,9 +9,12 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(getAuthToken());
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
+  const [sessionError, setSessionError] = useState('');
 
   // Restore session from token on mount
   const refreshUser = useCallback(async () => {
+    setIsLoading(true);
+    setSessionError('');
     const currentToken = getAuthToken();
     if (!currentToken) {
       setUser(null);
@@ -26,11 +29,15 @@ export function AuthProvider({ children }) {
       setToken(currentToken);
       setAuthError(null);
       return profile;
-    } catch {
-      // Token is expired, invalid, or database reset
-      clearAuthToken();
+    } catch (err) {
       setUser(null);
-      setToken(null);
+      if (err.status === 401) {
+        clearAuthToken();
+        setToken(null);
+      } else {
+        // The server is asleep or unreachable: the sign-in is still good
+        setSessionError(err.message);
+      }
       return null;
     } finally {
       setIsLoading(false);
@@ -63,6 +70,7 @@ export function AuthProvider({ children }) {
       // Fetch full user details from /auth/me
       const profile = await authApi.me();
       setUser(profile);
+      setSessionError('');
       return profile;
     } catch (err) {
       setAuthError(err.message || 'Login failed');
@@ -85,6 +93,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     setToken(null);
     setAuthError(null);
+    setSessionError('');
   };
 
   const value = {
@@ -92,6 +101,7 @@ export function AuthProvider({ children }) {
     token,
     isLoading,
     authError,
+    sessionError,
     isAuthenticated: Boolean(user && token),
     isAdmin: user?.role === 'admin',
     login,

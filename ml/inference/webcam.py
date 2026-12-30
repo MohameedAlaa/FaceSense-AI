@@ -56,8 +56,6 @@ class WebcamEmotionApp:
         checkpoint_path: Union[str, Path] = "ml/models/checkpoints/final/best_model.pt",
         camera_id: int = 0,
         confidence_threshold: float = 0.35,
-        scale_factor: float = 1.1,
-        min_neighbors: int = 5,
         snapshots_dir: Union[str, Path] = "outputs/snapshots",
         feedback_dir: Union[str, Path] = "outputs/feedback",
     ):
@@ -69,10 +67,7 @@ class WebcamEmotionApp:
         self.feedback_dir = Path(feedback_dir)
 
         print("[FaceSense AI] Initializing Face Detector...")
-        self.detector = FaceDetector(
-            scale_factor=scale_factor,
-            min_neighbors=min_neighbors,
-        )
+        self.detector = FaceDetector()
 
         print(f"[FaceSense AI] Loading Emotion Predictor from {self.checkpoint_path}...")
         self.predictor = EmotionPredictor(

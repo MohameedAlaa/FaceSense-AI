@@ -1,5 +1,6 @@
 import logging
 import threading
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from typing import Optional
@@ -19,7 +20,7 @@ _bootstrap_lock = threading.Lock()
 class AuthService:
     def register_user(self, db: Session, request: UserRegisterRequest, role: str = "user") -> Optional[User]:
         db_user = User(
-            email=request.email,
+            email=request.email.lower(),
             password_hash=get_password_hash(request.password),
             role=role,
         )
@@ -35,11 +36,7 @@ class AuthService:
         except SQLAlchemyError as exc:
             db.rollback()
             logger.error("User registration failed due to database error: %s", type(exc).__name__)
-            return None
-        except Exception as exc:
-            db.rollback()
-            logger.error("Unexpected error during user registration: %s", type(exc).__name__)
-            return None
+            raise
 
     def bootstrap_admin(self, db: Session, email: str, password: str) -> Optional[User]:
         """Create the very first admin account.
@@ -58,7 +55,7 @@ class AuthService:
                 return None
 
             admin = User(
-                email=email,
+                email=email.lower(),
                 password_hash=get_password_hash(password),
                 role="admin",
             )
@@ -80,7 +77,7 @@ class AuthService:
         return user
 
     def get_user_by_email(self, db: Session, email: str) -> Optional[User]:
-        return db.query(User).filter(User.email == email).first()
+        return db.query(User).filter(func.lower(User.email) == email.lower()).first()
 
     def get_user_by_id(self, db: Session, user_id: int) -> Optional[User]:
         return db.query(User).filter(User.id == user_id).first()

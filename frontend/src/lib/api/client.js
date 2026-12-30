@@ -140,7 +140,7 @@ export async function request(endpoint, options = {}) {
     }
     // Network failure, CORS blockage, or offline
     throw new ApiError(
-      err.message || 'Unable to connect to FaceSense backend service. Please verify the server is running.',
+      'The server did not answer. Check your connection.',
       0,
       err
     );
@@ -199,7 +199,7 @@ export async function requestBlob(endpoint, options = {}) {
       throw err;
     }
     throw new ApiError(
-      err.message || 'Unable to load resource from FaceSense backend service.',
+      'The server did not answer. Check your connection.',
       0,
       err
     );

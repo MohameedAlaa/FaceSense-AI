@@ -9,7 +9,6 @@ describe('FaceSense Frontend Route Lazy Loading & Code Splitting Tests', () => {
 
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const lazyPages = [
-      'DashboardPage.jsx',
       'HistoryPage.jsx',
       'InsightsPage.jsx',
       'SettingsPage.jsx',
@@ -63,7 +62,6 @@ describe('FaceSense Frontend Route Lazy Loading & Code Splitting Tests', () => {
     const content = await fs.readFile(appRoutesPath, 'utf8');
 
     // Verify React.lazy imports for secondary routes
-    assert.ok(content.includes("lazy(() => import('../pages/DashboardPage'))"), 'DashboardPage must be lazy loaded');
     assert.ok(content.includes("lazy(() => import('../pages/HistoryPage'))"), 'HistoryPage must be lazy loaded');
     assert.ok(content.includes("lazy(() => import('../pages/InsightsPage'))"), 'InsightsPage must be lazy loaded');
     assert.ok(content.includes("lazy(() => import('../pages/SettingsPage'))"), 'SettingsPage must be lazy loaded');

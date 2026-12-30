@@ -209,8 +209,34 @@ class TestFeedbackDatasetAudit(unittest.TestCase):
         self.assertEqual(manifest["exclusion_reasons"]["uncertain_without_correction"], 1)
         self.assertEqual(len(manifest["excluded_records_detail"]), 1)
 
+    def test_admin_decision_overrides_the_user_report(self):
+        """Rejected feedback never trains the model; approved feedback uses the admin's label."""
+        for status, label in (("rejected", None), ("approved", "fear")):
+            record = self.collector.add_feedback(
+                image_path=self.valid_img_path, predicted_emotion="happy", confidence=0.9, state=FeedbackState.CORRECT
+            )
+            lines = self.collector.log_path.read_text(encoding="utf-8").splitlines()
+            lines[-1] = json.dumps({**record, "review_status": status, "final_label": label})
+            self.collector.log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        audit = self.builder.audit_feedback_records()
+        self.assertEqual([s["label"] for s in audit["usable_samples"]], ["fear"])
+        self.assertEqual(audit["exclusion_reasons"], {"rejected_by_admin": 1})
+
+    def test_saved_crop_is_not_cut_a_second_time(self):
+        """The app stores the cut-out face with its box in the original photo; the whole crop must survive."""
+        gradient = np.tile(np.linspace(0, 255, 120, dtype=np.uint8), (120, 1))
+        crop, out = self.test_dir / "crop.png", self.test_dir / "out.jpg"
+        Image.fromarray(gradient).save(crop)
+        self.builder.process_and_save_face(crop, out, bounding_box=[700, 300, 120, 120])
+        face = np.asarray(Image.open(out))
+        self.assertLess(face[:, 0].mean(), 20)
+        self.assertGreater(face[:, -1].mean(), 235)
+
     def test_live_dataset_audit_consistency(self):
         """Verify audit consistency and structural integrity against current live feedback log."""
+        if not Path("outputs/feedback/feedback_records.jsonl").exists():
+            self.skipTest("No local feedback log")
         live_builder = FeedbackDatasetBuilder(feedback_dir="outputs/feedback")
         raw_records = live_builder.collector.load_feedback_records()
         audit = live_builder.audit_feedback_records()
@@ -243,7 +269,9 @@ class TestFeedbackDatasetAudit(unittest.TestCase):
         # 6. Verify that historical baseline records are accounted for
         self.assertGreaterEqual(audit["usable_count"], 11, "Must contain at least the 11 baseline usable samples")
         self.assertGreaterEqual(audit["exclusion_reasons"].get("missing_image_file", 0), 6, "Expected at least 6 legacy samples with missing images")
-        self.assertGreaterEqual(audit["exclusion_reasons"].get("uncertain_without_correction", 0), 2, "Expected at least 2 uncertain exclusions")
+        # An uncertain record that an administrator rejected is counted under rejected_by_admin
+        reasons = audit["exclusion_reasons"]
+        self.assertGreaterEqual(reasons.get("uncertain_without_correction", 0) + reasons.get("rejected_by_admin", 0), 2, "Expected at least 2 uncertain or rejected exclusions")
 
 
 if __name__ == "__main__":

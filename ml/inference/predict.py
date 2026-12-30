@@ -227,7 +227,7 @@ def main():
             print("Interactive feedback requires at least one detected face.")
         else:
             if predictions[0].get("is_fallback"):
-                print(f"[FaceSense AI] Note: No frontal face detected by Haar cascade. Treating full image as Face 1 {predictions[0]['bbox']}.")
+                print(f"[FaceSense AI] Note: No face detected. Treating full image as Face 1 {predictions[0]['bbox']}.")
             feedback_handler.run_interactive_feedback(
                 predictions=predictions,
                 original_frame=frame_bgr,

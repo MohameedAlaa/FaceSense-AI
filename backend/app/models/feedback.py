@@ -5,8 +5,8 @@ Maps to the 'feedback' table in PostgreSQL.
 
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
-from sqlalchemy import DateTime, Float, Integer, JSON, String, Text, func, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import DateTime, Float, Integer, JSON, LargeBinary, String, Text, func, ForeignKey
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from backend.app.db.base import Base
 
@@ -41,6 +41,9 @@ class FeedbackRecord(Base):
     source: Mapped[str] = mapped_column(String(30), default="upload", server_default="upload", index=True, nullable=False)
     face_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
+    # Face crop as JPEG. Deferred: listings only need to know whether there is one.
+    image_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True, deferred=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -62,6 +65,7 @@ class FeedbackRecord(Base):
             "confidence": self.confidence,
             "corrected_emotion": self.corrected_emotion,
             "image_path": self.image_path,
+            "has_image": self.has_image,
             "bounding_box": self.bounding_box,
             "notes": self.notes,
             "model_version": self.model_version,
@@ -74,3 +78,6 @@ class FeedbackRecord(Base):
             "face_index": self.face_index,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+FeedbackRecord.has_image = column_property(FeedbackRecord.image_data.is_not(None))

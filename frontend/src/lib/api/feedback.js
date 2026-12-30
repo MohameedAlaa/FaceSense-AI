@@ -54,6 +54,9 @@ export const feedbackApi = {
     });
   },
 
+  /** The signed-in user's own labels, newest first. */
+  getMine: async (limit, offset) => request(`/feedback/mine?limit=${limit}&offset=${offset}`),
+
   /**
    * Retrieves aggregate feedback statistics. Strictly protected by admin authorization boundary.
    * @returns {Promise<{total_records: number, correct: number, incorrect: number, uncertain: number, emotions: Object, accuracy_rate: number|null}>}

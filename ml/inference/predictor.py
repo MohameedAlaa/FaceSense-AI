@@ -70,8 +70,8 @@ def load_and_preprocess_image(
         if image_input.size == 0:
             raise ValueError("Input numpy array is empty.")
         if image_input.ndim == 3:
-            # If 3-channel RGB/BGR, convert using PIL
-            pil_img = Image.fromarray(image_input).convert("L")
+            # Arrays come from OpenCV, so the channels are BGR
+            pil_img = Image.fromarray(np.ascontiguousarray(image_input[..., 2::-1])).convert("L")
         elif image_input.ndim == 2:
             pil_img = Image.fromarray(image_input, mode="L")
         else:

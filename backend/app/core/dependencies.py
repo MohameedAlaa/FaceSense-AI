@@ -5,14 +5,14 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
 from backend.app.core.security import decode_access_token
-from backend.app.db.session import get_db, get_db_optional
+from backend.app.db.session import get_db, get_db_optional, require_db
 from backend.app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login", auto_error=False)
 
 
 def get_current_user(
-    db: Session = Depends(get_db), token: Optional[str] = Depends(oauth2_scheme)
+    db: Optional[Session] = Depends(get_db), token: Optional[str] = Depends(oauth2_scheme)
 ) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -32,7 +32,7 @@ def get_current_user(
     except ValueError:
         raise credentials_exception
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = require_db(db).query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
     return user

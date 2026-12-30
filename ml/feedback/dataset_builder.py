@@ -190,7 +190,15 @@ class FeedbackDatasetBuilder:
             exclusion_reason: Optional[str] = None
             display_reason: Optional[str] = None
 
-            if state == FeedbackState.CORRECT.value:
+            # An administrator's decision overrides what the user reported
+            review = r.get("review_status")
+            if review == "rejected":
+                exclusion_reason = "rejected_by_admin"
+                display_reason = "Rejected by an administrator"
+            elif review == "approved" and r.get("final_label") in self.valid_emotions:
+                ground_truth_label = r["final_label"]
+
+            elif state == FeedbackState.CORRECT.value:
                 if not include_correct:
                     exclusion_reason = "correct_state_disabled"
                     display_reason = "Correct state excluded by configuration"
@@ -311,17 +319,13 @@ class FeedbackDatasetBuilder:
         with Image.open(img_p) as img:
             gray_img = img.convert("L")
 
+            cropped = gray_img
             if bounding_box is not None and len(bounding_box) == 4:
                 x, y, w, h = bounding_box
-                # Validate coordinates against image bounds
-                im_w, im_h = gray_img.size
-                x1 = max(0, min(x, im_w - 1))
-                y1 = max(0, min(y, im_h - 1))
-                x2 = max(x1 + 1, min(x + w, im_w))
-                y2 = max(y1 + 1, min(y + h, im_h))
-                cropped = gray_img.crop((x1, y1, x2, y2))
-            else:
-                cropped = gray_img
+                # The app saves the face already cut out, next to its box in the original photo.
+                # A box that does not fit inside this image is such a box: cutting again would ruin the face.
+                if x + w <= gray_img.width and y + h <= gray_img.height:
+                    cropped = gray_img.crop((x, y, x + w, y + h))
 
             final_face = cropped.resize(self.img_size, Image.Resampling.BILINEAR)
             final_face.save(dest_p, format="JPEG", quality=95)

@@ -1,5 +1,6 @@
 from typing import Optional
 from fastapi import APIRouter, File, UploadFile, Query, Depends
+from fastapi.concurrency import run_in_threadpool
 
 from backend.app.schemas.predict import ImagePredictionResponse
 from backend.app.services.prediction_service import prediction_service
@@ -24,7 +25,9 @@ async def predict_image(
     for each detected face.
     """
     contents = await validate_image_file(file)
-    return prediction_service.predict_image(
+    # Inference takes long enough to freeze every other request if it ran on the event loop
+    return await run_in_threadpool(
+        prediction_service.predict_image,
         image_bytes=contents,
         confidence_threshold=confidence_threshold,
         allow_fallback=allow_fallback,

@@ -3,8 +3,6 @@ import logging
 from pathlib import Path
 from typing import Optional, Dict, Any
 
-import torch
-
 from backend.app.core.config import settings
 from backend.app.schemas.model import ModelInfoResponse
 
@@ -38,7 +36,6 @@ class ModelInfoService:
             if key not in {"model_architecture", "model_version"}:
                 sanitized_metrics[key] = val
 
-        device_name = "cuda" if torch.cuda.is_available() else "cpu"
         model_version = raw_metadata.get("model_version", "ResidualEmotionCNN-Candidate-epoch39")
         architecture = raw_metadata.get("model_architecture", "ResidualEmotionCNN")
 
@@ -47,7 +44,7 @@ class ModelInfoService:
             architecture=architecture,
             num_classes=len(EMOTION_CLASSES),
             classes=EMOTION_CLASSES,
-            device=device_name,
+            device="cpu",
             input_shape=[1, 1, 48, 48],
             status="production",
             metrics=sanitized_metrics if sanitized_metrics else None,

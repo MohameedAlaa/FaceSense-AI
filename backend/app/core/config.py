@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
@@ -74,6 +75,12 @@ class Settings(BaseModel):
             )
         return origins
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def use_installed_driver(cls, v: Optional[str]) -> Optional[str]:
+        """Supabase and Render hand out postgres:// or postgresql:// URLs; only the psycopg driver is installed."""
+        return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", v.strip()) if v else v
+
     @model_validator(mode="after")
     def validate_cors_credentials_and_origins(self) -> "Settings":
         raw = self.CORS_ALLOWED_ORIGINS
@@ -125,7 +132,7 @@ class Settings(BaseModel):
                 "JWT_SECRET_KEY is required. "
                 "Set it via the JWT_SECRET_KEY environment variable (see .env.example)."
             )
-        if v == "insecure-dev-secret-key-please-change-in-prod":
+        if v == "insecure-dev-secret-key-please-change-in-prod" or v.startswith("replace-this"):
             raise ValueError(
                 "JWT_SECRET_KEY must not use the insecure placeholder value. "
                 "Generate a strong random secret and set it via the JWT_SECRET_KEY environment variable."
@@ -161,16 +168,16 @@ class Settings(BaseModel):
     )
 
     # ML Configuration & Paths
-    MODEL_CHECKPOINT_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "checkpoints" / "final" / "best_model.pt"
+    MODEL_ONNX_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "checkpoints" / "final" / "emotion.onnx"
     MODEL_METADATA_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "checkpoints" / "final" / "model_metadata.json"
-    HAAR_CASCADE_PATH: Optional[Path] = None
     FEEDBACK_DIR: Path = WORKSPACE_ROOT / "outputs" / "feedback"
     FEEDBACK_LOG_FILE: str = "feedback_records.jsonl"
 
     # Inference defaults
     DEFAULT_CONFIDENCE_THRESHOLD: float = 0.50
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    # Without validate_default, pydantic skips the validators above for values read from the environment
+    model_config = ConfigDict(arbitrary_types_allowed=True, validate_default=True)
 
 
 settings = Settings()

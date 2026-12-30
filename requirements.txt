@@ -1,9 +1,11 @@
-# Versions the project is developed and tested with, on Python 3.11.
-# OpenCV must stay below 5: version 5 removed the Haar cascade class that finds the faces.
+# Everything: API, training, webcam app and tests, on Python 3.11. A server needs only backend/requirements.txt.
+# OpenCV must stay below 5: version 5 dropped the loader for the face detector's Caffe weights.
 opencv-python==4.14.0.94
 numpy==2.4.6
 torch==2.14.0
 torchvision==0.29.0
+onnx==1.24.0
+onnxruntime==1.28.0
 scikit-learn==1.9.0
 pillow==12.3.0
 matplotlib==3.11.1

@@ -136,3 +136,33 @@ class TestJwtTokenRoundTrip:
         tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
         result = decode_access_token(tampered)
         assert result == {}
+
+
+@pytest.mark.parametrize("value", ["", "replace-this-with-a-strong-random-secret"])
+def test_app_refuses_to_start_with_a_missing_or_published_secret(value):
+    """Reads the variable the way a server does; passing it to Settings() directly skips the default path."""
+    import os
+    import subprocess
+    import sys
+    from backend.app.core.config import WORKSPACE_ROOT
+
+    result = subprocess.run(
+        [sys.executable, "-c", "import backend.app.core.config"],
+        cwd=WORKSPACE_ROOT, env={**os.environ, "JWT_SECRET_KEY": value}, capture_output=True, text=True,
+    )
+    assert result.returncode != 0 and "JWT_SECRET_KEY" in result.stderr
+
+
+def test_supabase_url_gets_the_installed_driver():
+    settings = _build_settings(JWT_SECRET_KEY="a-perfectly-valid-test-secret-key-abc123", DATABASE_URL="postgresql://u:p%40@h:5432/postgres")
+    assert settings.DATABASE_URL == "postgresql+psycopg://u:p%40@h:5432/postgres"
+
+
+def test_accounts_answer_503_without_a_database(client):
+    assert client.post("/api/v1/auth/login", data={"username": "a@b.co", "password": "x"}).status_code == 503
+
+
+def test_email_case_does_not_matter(client_with_db):
+    client_with_db.post("/api/v1/auth/register", json={"email": "Mixed@Example.com", "password": "long-enough-1"})
+    login = client_with_db.post("/api/v1/auth/login", data={"username": "mixed@example.com", "password": "long-enough-1"})
+    assert login.status_code == 200

@@ -1,48 +1,29 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('FaceSense Webcam Payload Optimization Tests', () => {
-  test('1. CameraCapture source declares and uses 0.85 JPEG quality for toDataURL and toBlob', async () => {
-    const componentPath = path.resolve(__dirname, '../src/components/analyze/CameraCapture.jsx');
-    const source = await fs.readFile(componentPath, 'utf8');
+  test('1. Photos and camera frames are sent as reduced JPEG files', async () => {
+    const drawn = [];
+    globalThis.document = {
+      createElement: () => ({
+        getContext: () => ({ fillRect() {}, drawImage: (...args) => drawn.push(args.slice(3)) }),
+        toBlob(done, type, quality) {
+          drawn.push([type, quality]);
+          done(new Blob(['x'], { type }));
+        },
+      }),
+    };
+    const { grabFrame } = await import('../src/lib/photo.js');
+    const frame = await grabFrame({ videoWidth: 1280, videoHeight: 720 }, 'live_frame.jpg', 640);
+    delete globalThis.document;
 
-    // Check constant definition
-    assert.ok(
-      source.includes('const WEBCAM_JPEG_QUALITY = 0.85;') ||
-      source.includes('WEBCAM_JPEG_QUALITY = 0.85'),
-      'WEBCAM_JPEG_QUALITY must be set to 0.85'
-    );
-
-    // Verify usage in toDataURL
-    assert.ok(
-      source.includes("canvas.toDataURL('image/jpeg', WEBCAM_JPEG_QUALITY)"),
-      'canvas.toDataURL must use WEBCAM_JPEG_QUALITY (0.85)'
-    );
-
-    // Verify usage in toBlob
-    assert.ok(
-      source.includes("'image/jpeg',\n      WEBCAM_JPEG_QUALITY") ||
-      source.includes("'image/jpeg', WEBCAM_JPEG_QUALITY") ||
-      source.includes("WEBCAM_JPEG_QUALITY\n    );"),
-      'canvas.toBlob must use WEBCAM_JPEG_QUALITY (0.85)'
-    );
+    assert.deepEqual([frame.width, frame.height], [640, 360]);
+    assert.deepEqual(drawn, [[640, 360], ['image/jpeg', 0.85]]);
+    assert.equal(frame.file.type, 'image/jpeg');
+    assert.equal(frame.file.name, 'live_frame.jpg');
   });
 
-  test('2. CameraCapture generates valid JPEG file metadata for backend upload', async () => {
-    const componentPath = path.resolve(__dirname, '../src/components/analyze/CameraCapture.jsx');
-    const source = await fs.readFile(componentPath, 'utf8');
-
-    // Verify mime type is strictly image/jpeg
-    assert.ok(source.includes("type: 'image/jpeg'"), 'File object must specify image/jpeg MIME type');
-    assert.ok(source.includes('.jpg'), 'File name must carry .jpg extension');
-  });
-
-  test('3. Simulated 0.85 vs 0.95 compression ratio validation', () => {
+  test('2. Simulated 0.85 vs 0.95 compression ratio validation', () => {
     // Mathematical verification of typical JPEG quantization table scale:
     // At Q=95, quantization step size is ~2.5x smaller than Q=85, yielding ~2.5-3x larger file sizes.
     const baselineHdSizeKb = 220.5;

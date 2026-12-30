@@ -5,6 +5,7 @@ Supports PostgreSQL (production) and SQLite (testing/local).
 
 import logging
 from typing import Generator, Optional
+from fastapi import Depends, HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker, Session
@@ -43,6 +44,8 @@ def get_engine() -> Optional[Engine]:
             engine_kwargs["max_overflow"] = settings.DATABASE_MAX_OVERFLOW
             engine_kwargs["pool_timeout"] = settings.DATABASE_POOL_TIMEOUT
             engine_kwargs["pool_pre_ping"] = True
+            # Prepared statements break behind transaction-mode poolers such as Supabase's port 6543
+            engine_kwargs["connect_args"] = {"prepare_threshold": None}
 
         _engine = create_engine(db_url, **engine_kwargs)
         logger.info("Database engine initialized successfully.")
@@ -102,6 +105,13 @@ def get_db() -> Generator[Optional[Session], None, None]:
         raise
     finally:
         session.close()
+
+def require_db(db: Optional[Session] = Depends(get_db)) -> Session:
+    """For endpoints that cannot work without a database: answers 503 instead of crashing."""
+    if db is None:
+        raise HTTPException(status_code=503, detail="Accounts are unavailable: no database is configured.")
+    return db
+
 
 # Alias for endpoints that gracefully handle missing database connection
 get_db_optional = get_db

@@ -96,11 +96,10 @@ describe('Live Camera & Analyze 3-Mode Integration Tests', () => {
       'LiveCamera must throttle frame capture to ~250ms (3-5 fps)'
     );
 
-    // Verify isInferringRef or equivalent inflight lock prevents backlog
-    assert.ok(
-      source.includes('isInferringRef') || source.includes('inFlightRef'),
-      'LiveCamera must guard against in-flight request pileups'
-    );
+    // The next frame is scheduled only after the previous answer, so requests cannot pile up
+    const answer = source.indexOf('await predictApi.predictImage(');
+    const next = source.indexOf('setTimeout(readFrame');
+    assert.ok(answer > 0 && next > answer, 'LiveCamera must wait for an answer before reading another frame');
   });
 
   test('5. UploadArea includes button to switch to Live Camera mode', async () => {

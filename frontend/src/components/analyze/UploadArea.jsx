@@ -1,125 +1,46 @@
-import React, { useState, useRef } from 'react';
+import { useRef, useState } from 'react';
 import Button from '../common/Button';
 
-export default function UploadArea({
-  onImageSelect,
-  onStartCamera,
-  onStartLive,
-}) {
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef(null);
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      handleFile(files[0]);
-    }
-  };
-
-  const handleFileInput = (e) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      handleFile(files[0]);
-    }
-  };
-
-  const handleFile = (file) => {
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file (JPEG, PNG, WebP).');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      onImageSelect({
-        file,
-        src: event.target.result,
-        name: file.name,
-        size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
-      });
-    };
-    reader.readAsDataURL(file);
-  };
+export default function UploadArea({ onFile, onSample, onStartCamera, onStartLive }) {
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef(null);
 
   return (
     <div
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={`relative w-full max-w-xl mx-auto rounded-2xl p-8 sm:p-10 border-2 border-dashed transition-all flex flex-col items-center justify-center text-center select-none ${
-        isDragging
-          ? "border-[#22D3EE] bg-[#22D3EE]/5 scale-[1.01]"
-          : "border-slate-300 dark:border-[#1E294B] bg-white/50 dark:bg-[#12182B]/60 hover:border-[#6C63FF] dark:hover:border-[#6C63FF]/60"
-      }`}
+      className={`grid w-full place-content-center justify-items-center gap-5 p-6 text-center ${dragging ? 'bg-white/15' : ''}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        if (event.dataTransfer.files[0]) onFile(event.dataTransfer.files[0]);
+      }}
     >
+      <p className="text-4xl leading-none font-extrabold [font-stretch:75%] sm:text-5xl">Drop a photo here</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button className="bg-white! text-film! hover:bg-[#ff5a3c]!" onClick={() => picker.current.click()}>
+          Choose a photo
+        </Button>
+        <Button className="bg-white/15! text-white!" onClick={onStartCamera}>Take a photo</Button>
+        <Button className="bg-white/15! text-white!" onClick={onStartLive}>Live Camera</Button>
+      </div>
+      <button type="button" className="min-h-11 underline underline-offset-4" onClick={onSample}>
+        or try a sample portrait
+      </button>
       <input
+        ref={picker}
         type="file"
-        ref={fileInputRef}
-        onChange={handleFileInput}
+        aria-label="Photo file"
         accept="image/jpeg,image/png,image/webp"
-        className="hidden"
+        hidden
+        onChange={(event) => {
+          if (event.target.files[0]) onFile(event.target.files[0]);
+          event.target.value = '';
+        }}
       />
-
-      <div className="w-16 h-16 rounded-2xl bg-[#6C63FF]/10 text-[#6C63FF] flex items-center justify-center mb-4 ring-8 ring-[#6C63FF]/5 shrink-0">
-        <span className="material-symbols-outlined text-[32px]">
-          add_photo_alternate
-        </span>
-      </div>
-
-      <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-[#F8FAFC]">
-        Analyze Facial Expressions
-      </h3>
-      <p className="text-xs sm:text-sm text-slate-500 dark:text-[#94A3B8] max-w-sm mt-1 mb-6 leading-relaxed">
-        Choose an analysis mode: upload a photo, take a camera snapshot, or run live camera detection.
-      </p>
-
-      <div className="flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm sm:max-w-none">
-        <Button
-          variant="primary"
-          icon="upload"
-          onClick={() => fileInputRef.current?.click()}
-          id="btn-upload-image"
-          className="min-h-[44px] px-4"
-        >
-          Upload Image
-        </Button>
-
-        <Button
-          variant="outline"
-          icon="photo_camera"
-          onClick={onStartCamera}
-          id="btn-use-camera"
-          className="min-h-[44px] px-4"
-        >
-          Take Photo
-        </Button>
-
-        <Button
-          variant="outline"
-          icon="videocam"
-          onClick={onStartLive}
-          id="btn-live-camera"
-          className="min-h-[44px] px-4 border-[#22D3EE]/40 text-[#0891B2] dark:text-[#22D3EE] hover:bg-[#22D3EE]/10"
-        >
-          Live Camera
-        </Button>
-      </div>
-
-      <div className="mt-8 flex flex-col sm:flex-row items-center gap-2 text-[11px] text-slate-400 dark:text-[#64748B] font-mono text-center">
-        <span>Modes: Upload Image • Take Photo • Live Camera</span>
-        <span className="hidden sm:inline">•</span>
-        <span>Max file size: 10MB</span>
-      </div>
     </div>
   );
 }

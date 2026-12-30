@@ -3,12 +3,12 @@
   "dataset": "FER2013 + Feedback Dataset",
   "model_version": "ResidualEmotionCNN-Candidate-epoch39",
   "promoted_at": "2026-09-10T17:47:19.184250+00:00",
-  "previous_backup": "C:\\Users\\moham\\OneDrive\\Desktop\\AI projects\\AI Emotion Detection\\ml\\models\\checkpoints\\final\\model_backup_epoch24_residualemotioncnn_20260909_220237_20260910_174719.pt",
+  "previous_backup": "ml/models/checkpoints/final/model_backup_epoch24_residualemotioncnn_20260909_220237_20260910_174719.pt",
   "test_accuracy": 62.84480356645305,
   "test_macro_f1": 61.42945294609008,
   "test_weighted_f1": 62.25399382536511,
   "test_loss": 1.0020116045469027,
-  "checkpoint_source_path": "C:\\Users\\moham\\OneDrive\\Desktop\\AI projects\\AI Emotion Detection\\outputs\\experiments\\retrain_phase11_20260910_151005\\checkpoints\\candidate_best_model.pt",
+  "checkpoint_source_path": "outputs/experiments/retrain_phase11_20260910_151005/checkpoints/candidate_best_model.pt",
   "improvement_over_baseline": {
     "macro_f1_delta": 10.846988887719633,
     "accuracy_delta": 7.2164948453608275

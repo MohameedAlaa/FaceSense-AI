@@ -1,18 +1,4 @@
 """
 FaceSense AI - Inference Module
-Exports EmotionPredictor and utility functions for single image inference.
+Import from the submodules directly: predictor and image_pipeline need PyTorch, onnx_predictor does not.
 """
-
-from ml.inference.predictor import (
-    EmotionPredictor,
-    get_inference_transforms,
-    load_and_preprocess_image,
-)
-from ml.inference.image_pipeline import ImageInferencePipeline
-
-__all__ = [
-    "EmotionPredictor",
-    "get_inference_transforms",
-    "load_and_preprocess_image",
-    "ImageInferencePipeline",
-]

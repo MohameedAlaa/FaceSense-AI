@@ -21,7 +21,6 @@ def test_predict_image_with_fallback(client, sample_crop_bytes):
 
 
 def test_predict_image_no_face_detected_error(client):
-    # Blank 20x20 black square will not match any Haar cascade face
     import numpy as np
     import cv2
 
@@ -67,24 +66,7 @@ def test_predict_with_real_fer2013_sample(client):
 
 
 def _make_multi_face_image_bytes():
-    import numpy as np
-    import cv2
-
-    img = np.full((360, 640, 3), 160, dtype=np.uint8)
-
-    def draw_face(cx, cy, s=1.2):
-        cv2.ellipse(img, (cx, cy), (int(45 * s), int(60 * s)), 0, 0, 360, (220, 200, 180), -1)
-        cv2.circle(img, (int(cx - 18 * s), int(cy - 15 * s)), int(8 * s), (255, 255, 255), -1)
-        cv2.circle(img, (int(cx + 18 * s), int(cy - 15 * s)), int(8 * s), (255, 255, 255), -1)
-        cv2.circle(img, (int(cx - 18 * s), int(cy - 15 * s)), int(3 * s), (30, 30, 30), -1)
-        cv2.circle(img, (int(cx + 18 * s), int(cy - 15 * s)), int(3 * s), (30, 30, 30), -1)
-        cv2.line(img, (cx, int(cy - 5 * s)), (cx, int(cy + 12 * s)), (150, 130, 110), int(2 * s))
-        cv2.ellipse(img, (cx, int(cy + 28 * s)), (int(20 * s), int(10 * s)), 0, 0, 180, (50, 50, 200), int(3 * s))
-
-    draw_face(160, 180, 1.2)
-    draw_face(480, 180, 1.2)
-    _, enc = cv2.imencode(".jpg", img)
-    return enc.tobytes()
+    return (WORKSPACE_ROOT / "frontend" / "public" / "multi_face_sample.jpg").read_bytes()
 
 
 def test_predict_multi_face_batched_output_and_ordering(client):
@@ -110,21 +92,21 @@ def test_predict_multi_face_batched_output_and_ordering(client):
 
 
 def test_predict_multi_face_model_forward_called_once(client):
-    """Regression test: verify model.forward is called exactly ONCE for multi-face batch."""
+    """Regression test: verify the model runs exactly ONCE for multi-face batch."""
     from unittest.mock import patch
     from backend.app.services.prediction_service import prediction_service
 
     multi_bytes = _make_multi_face_image_bytes()
-    model = prediction_service.predictor.model
+    predictor = prediction_service.predictor
 
-    with patch.object(model, "forward", wraps=model.forward) as spy_forward:
+    with patch.object(predictor, "session", wraps=predictor.session) as spy_session:
         response = client.post(
             "/api/v1/predict/image",
             files={"file": ("multi.jpg", multi_bytes, "image/jpeg")},
         )
         assert response.status_code == 200
         assert response.json()["faces_detected"] == 2
-        assert spy_forward.call_count == 1
+        assert spy_session.run.call_count == 1
 
 
 def test_predict_large_image_downscaling_original_coordinates_regression(client):
@@ -134,8 +116,8 @@ def test_predict_large_image_downscaling_original_coordinates_regression(client)
 
     img = np.full((720, 1280, 3), 160, dtype=np.uint8)
 
-    # Place real FER2013 face in right half of the 1280px image: x in [700, 920], y in [300, 520]
-    real_sample_path = WORKSPACE_ROOT / "Data(FER2013)" / "test" / "happy" / "PrivateTest_10077120.jpg"
+    # Place a real face in right half of the 1280px image: x in [700, 920], y in [300, 520]
+    real_sample_path = WORKSPACE_ROOT / "frontend" / "public" / "sample_face.jpg"
     real_face = cv2.imread(str(real_sample_path))
     resized_face = cv2.resize(real_face, (220, 220))
     img[300:520, 700:920] = resized_face
@@ -159,4 +141,37 @@ def test_predict_large_image_downscaling_original_coordinates_regression(client)
     ]
 
 
+def test_large_photo_boxes_are_in_original_pixels(client):
+    """Photos over MAX_SIDE are shrunk for detection; boxes must still match the uploaded image."""
+    import cv2
+    import numpy as np
 
+    canvas = np.full((2400, 3200, 3), 160, dtype=np.uint8)
+    faces = cv2.imread(str(WORKSPACE_ROOT / "frontend" / "public" / "multi_face_sample.jpg"))
+    canvas[1200:1200 + 720, 1700:1700 + 1280] = cv2.resize(faces, (1280, 720))
+    _, enc = cv2.imencode(".jpg", canvas)
+
+    data = client.post("/api/v1/predict/image", files={"file": ("big.jpg", enc.tobytes(), "image/jpeg")}).json()
+    assert data["faces_detected"] == 2
+    for pred in data["predictions"]:
+        assert pred["box"]["x"] > 1600 and pred["box"]["y"] > 1100
+
+
+def test_image_over_pixel_limit_is_rejected(client):
+    """A tiny file that unpacks into a huge image must be refused, not decoded."""
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("L", (6000, 6000)).save(buffer, "PNG")
+    assert len(buffer.getvalue()) < 100_000
+    response = client.post("/api/v1/predict/image", files={"file": ("bomb.png", buffer.getvalue(), "image/png")})
+    assert response.status_code == 400
+
+
+def test_api_does_not_load_pytorch():
+    """The server installs without PyTorch, so importing the API must never need it."""
+    import subprocess
+    import sys
+
+    code = "import sys, backend.app.main; sys.exit('torch' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], cwd=WORKSPACE_ROOT).returncode == 0

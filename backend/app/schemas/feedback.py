@@ -177,6 +177,11 @@ class FeedbackReviewListResponse(BaseModel):
     items: List[FeedbackReviewItem]
 
 
+class FeedbackHistoryResponse(BaseModel):
+    total: int
+    items: List[FeedbackReviewItem]
+
+
 class FeedbackReviewDecisionRequest(BaseModel):
     decision: str = Field(..., description="'approve' or 'reject'")
     final_label: Optional[str] = Field(

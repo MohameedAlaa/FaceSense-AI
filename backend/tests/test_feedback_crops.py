@@ -17,6 +17,8 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.core.config import settings
+from backend.app.core.security import create_access_token
+from backend.app.models.user import User
 
 
 @pytest.fixture
@@ -188,3 +190,44 @@ def test_invalid_image_base64_rejected(client_with_db):
     }
     response = client_with_db.post(f"{settings.API_V1_STR}/feedback", json=payload)
     assert response.status_code == 422
+
+
+def test_crop_survives_losing_the_disk_and_shows_in_history(client_with_db, test_db_session, isolated_feedback_service):
+    """Hosted disks are wiped on deploy: the crop must come from the database, for its owner and admins only."""
+    import shutil
+
+    users = [User(email=f"{n}@example.com", password_hash="pw", role=r) for n, r in
+             (("owner", "user"), ("other", "user"), ("boss", "admin"))]
+    test_db_session.add_all(users)
+    test_db_session.commit()
+    owner, other, boss = ({"Authorization": f"Bearer {create_access_token(u.id, u.role)}"} for u in users)
+
+    ok, enc = cv2.imencode(".jpg", np.full((900, 700, 3), 120, np.uint8))
+    body = {"feedback_type": "incorrect", "predicted_emotion": "sad", "corrected_emotion": "neutral",
+            "confidence": 0.6, "image_base64": base64.b64encode(enc).decode()}
+    assert client_with_db.post("/api/v1/feedback", json=body, headers=owner).status_code == 201
+    shutil.rmtree(isolated_feedback_service.collector.feedback_dir)
+
+    mine = client_with_db.get("/api/v1/feedback/mine", headers=owner).json()
+    assert mine["total"] == 1 and mine["items"][0]["corrected_emotion"] == "neutral"
+    url = mine["items"][0]["image_url"]
+    crop = cv2.imdecode(np.frombuffer(client_with_db.get(url, headers=owner).content, np.uint8), cv2.IMREAD_COLOR)
+    assert max(crop.shape) == 256
+    assert client_with_db.get(url, headers=boss).status_code == 200
+    assert client_with_db.get(url, headers=other).status_code == 403
+    assert client_with_db.get("/api/v1/feedback/mine", headers=other).json()["total"] == 0
+    assert client_with_db.get("/api/v1/feedback/mine").status_code == 401
+
+
+def test_only_approved_feedback_is_pulled_for_training(test_db_session, tmp_path):
+    from backend.app.models.feedback import FeedbackRecord
+    from scripts.pull_feedback import pull
+
+    for name, status in (("a", "approved"), ("b", "pending"), ("c", "rejected")):
+        test_db_session.add(FeedbackRecord(
+            feedback_id=name, state="correct", predicted_emotion="happy", confidence=0.9,
+            image_data=b"jpeg", review_status=status, final_label="happy",
+        ))
+    test_db_session.commit()
+    assert pull(test_db_session, tmp_path) == 1
+    assert (tmp_path / "images" / "a.jpg").read_bytes() == b"jpeg"

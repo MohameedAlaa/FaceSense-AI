@@ -35,7 +35,8 @@ if not db_url:
                 break
 
 if db_url:
-    config.set_main_option("sqlalchemy.url", db_url)
+    # ConfigParser treats % as special, and URL-encoded passwords contain it
+    config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:
