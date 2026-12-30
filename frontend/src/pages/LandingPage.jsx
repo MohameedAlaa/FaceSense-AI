@@ -115,8 +115,9 @@ function Journey() {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    const box = section.current; // the ref is already empty if a last scroll arrives while the page is being left
     const update = () => {
-      const { top, height } = section.current.getBoundingClientRect();
+      const { top, height } = box.getBoundingClientRect();
       const part = -top / (height - innerHeight);
       setStep(Math.max(0, Math.min(STEPS.length - 1, Math.floor(part * STEPS.length))));
     };

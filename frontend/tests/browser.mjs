@@ -56,8 +56,14 @@ try {
   });
   await writeFile(camera, Buffer.concat(Array(5).fill(Buffer.from(frame, 'base64'))));
 
-  // Photos
+  // Photos. Leaving the landing page shortens it, and the browser may report that scroll before the page has let go.
+  await page.evaluate(() => {
+    const main = document.querySelector('main');
+    new MutationObserver(() => main.isConnected || dispatchEvent(new Event('scroll'))).observe(document.getElementById('root'), { childList: true, subtree: true });
+  });
   await page.click('text=Analyze a photo');
+  await see('text=Drop a photo here');
+  check(errors.length === 0, 'the landing page can be left while it scrolls');
   await page.setInputFiles('input[type=file]', new URL('multi_face_sample.jpg', PUBLIC).pathname.replace(/^\/(\w:)/, '$1'));
   await see('text=Server response');
   check((await page.locator('.mark').count()) === 2, 'two faces ringed');
