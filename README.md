@@ -1,4 +1,4 @@
-<img src="frontend/public/logo.svg" alt="" width="96">
+<a href="https://facesense-ai-brown.vercel.app"><img src="docs/banner.svg" alt="FaceSense: a 3D face goes through happy, surprise, angry, sad, fear, disgust and neutral" width="100%"></a>
 
 # FaceSense AI
 
