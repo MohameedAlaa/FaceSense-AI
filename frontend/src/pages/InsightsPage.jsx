@@ -80,14 +80,15 @@ export default function InsightsPage() {
       <Reveal as="section" className="panel grid gap-3 p-5 sm:p-8">
         <h2>What is inside</h2>
         <p className="max-w-[65ch]">
-          Two models score every face and the average counts. The first was trained for this project on FER2013: 48 by 48
+          Two models score every face and their answers are blended, the second counting four times as much. The first was trained for this project on FER2013: 48 by 48
           pixel grey photos labelled by people. The second is EfficientNet-B0 from{' '}
           <a className="link" href="https://github.com/sb-ai-lab/EmotiEffLib">EmotiEffLib</a>, which reads larger faces in
-          colour. A separate detector finds the faces first.
+          colour; its last layers were trained for this project. A separate detector finds the faces first.
         </p>
         <p className="max-w-[65ch]">
-          On 1,015 colour photos from RAF-DB, the first model alone was right 40% of the time and the two together 57%. When
-          the pair is at least half sure it is right 75% of the time there; otherwise the app says it is a close call.
+          On 1,708 colour photos kept out of training, mostly from RAF-DB, the first model alone was right 40% of the time and
+          the two together 82%. Expect less on your own photos: the training photos came from the same collections. When the
+          pair is less than half sure, the app says it is a close call.
         </p>
       </Reveal>
     </div>

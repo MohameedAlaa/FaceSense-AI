@@ -23,8 +23,8 @@ const FACES = { happy: 'a happy', surprise: 'a surprised', angry: 'an angry', sa
 const STEPS = [
   ['Find the face', 'A detector sweeps the photo and locks on to every face, including small and tilted ones.'],
   ['Cut it out', 'Each face becomes its own square. The rest of the photo is no longer needed.'],
-  ['See what the model sees', 'The face shrinks to 48 by 48 grey pixels. That is everything the network gets.'],
-  ['Score seven expressions', 'A residual network scores the face and its mirror image, then averages the two.'],
+  ['See what the model sees', 'One network gets the face as 48 by 48 grey pixels. A second one gets it in colour.'],
+  ['Score seven expressions', 'Each network gives every expression a score, and the two answers are blended into one.'],
 ];
 
 function Hero() {
@@ -92,7 +92,7 @@ function Numbers() {
   const items = [
     [<CountUp key="a" to={unseen.accuracy * 100} format={(value) => `${Math.round(value)}%`} />, 'right on photos it had never seen'],
     [<CountUp key="b" to={unseen.n} />, 'test photos behind that number'],
-    [<CountUp key="c" to={5256540} />, 'parameters in two models that vote on every face'],
+    [<CountUp key="c" to={5576027} />, 'parameters in two models that vote on every face'],
     [<CountUp key="d" to={7} />, 'expressions scored for every face'],
   ];
   return (

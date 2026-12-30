@@ -55,7 +55,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     model = OnnxEmotionPredictor(ROOT / "ml/models/checkpoints/final/emotion.onnx",
-                                 second_model_path=ROOT / "ml/models/pretrained/enet_b0_8_best_vgaf.onnx")
+                                 second_model_path=ROOT / "ml/models/pretrained/emotion_color.onnx")
     labels = model.class_names
     x, y = load("test", labels)
     with ThreadPoolExecutor(8) as pool:

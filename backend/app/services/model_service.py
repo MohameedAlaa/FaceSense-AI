@@ -41,7 +41,7 @@ class ModelInfoService:
 
         return ModelInfoResponse(
             model_name=prediction_service.predictor.model_version,
-            architecture=f"{first} + EfficientNet-B0, scores averaged",
+            architecture=f"{first} + EfficientNet-B0, scores blended",
             num_classes=len(EMOTION_CLASSES),
             classes=EMOTION_CLASSES,
             device="cpu",

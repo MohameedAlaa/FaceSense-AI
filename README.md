@@ -17,25 +17,27 @@ ones can be used to retrain the model.
 
 | FER2013 test set | Photos | Accuracy | Macro F1 |
 |---|---:|---:|---:|
-| Photos that do not also appear in the training set | 6,309 | **62.8%** | **0.59** |
-| Full test set | 7,178 | 64.0% | 0.62 |
+| Photos that do not also appear in the training set | 6,309 | **65.0%** | **0.60** |
+| Full test set | 7,178 | 66.3% | 0.63 |
 
 869 test photos are also in the training set, so the first row is the fair one. `python scripts/evaluate_model.py`
 reproduces these numbers in a few minutes.
 
-F1 per expression on the full test set: happy 0.87, surprise 0.74, disgust 0.62, neutral 0.60, angry 0.58, sad 0.53,
-fear 0.39. The app's Model page shows what each expression is mistaken for.
+F1 per expression on the full test set: happy 0.88, surprise 0.76, neutral 0.63, angry 0.60, sad 0.58, disgust 0.55,
+fear 0.40. The app's Model page shows what each expression is mistaken for.
 
-FER2013 is small, grey and old, so the models were also compared on 1,015 colour photos, 145 per expression, from a public copy
-of RAF-DB:
+FER2013 is small, grey and old, so the models were also compared on 1,708 colour photos kept out of training: a public copy
+of RAF-DB, whose neutral faces come from another source.
 
 | Colour photos | Accuracy | Macro F1 |
 |---|---:|---:|
-| The FER2013 model alone | 40.1% | 0.34 |
-| **Both models averaged (what the app uses)** | **57.3%** | **0.54** |
+| The FER2013 model alone | 40.0% | 0.34 |
+| Averaged with the EfficientNet as it was published | 53.2% | 0.52 |
+| **Blended with the EfficientNet trained here (what the app uses)** | **81.7%** | **0.80** |
 
-When the pair is at least half sure, which is half of the time, it is right on 75% of them. Disgust (10%) and surprise (33%)
-stay weak on these photos, and neutral got worse, from 67% to 59%.
+Expect less on photos from elsewhere: the training photos came from the same collections, and the neutral faces are easy to
+tell apart because of their different source. Without them the last figure is 79.3%. When the pair is at least half sure, which
+is 70% of the time, it is right on 93% of these photos, and on 80% of the unseen FER2013 ones.
 
 ## How it works
 
@@ -43,7 +45,7 @@ stay weak on these photos, and neutral got worse, from 67% to 59%.
 flowchart LR
     UI["React app"] -->|photo or frame| API["FastAPI"]
     API --> DET["Face detector (OpenCV SSD)"]
-    DET --> CNN["Two expression models, averaged (ONNX Runtime)"]
+    DET --> CNN["Two expression models, blended (ONNX Runtime)"]
     CNN -->|boxes and scores| UI
     UI -->|corrected label| API
     API --> DB[("PostgreSQL")]
@@ -53,10 +55,10 @@ flowchart LR
 ```
 
 - **Detector:** a Res10 SSD network, run at one or two sizes so small faces in large photos are found.
-- **Model:** the average of two. A residual CNN with 1,259,751 parameters, trained here on FER2013, reads each face and its
+- **Model:** a blend of two. A residual CNN with 1,259,751 parameters, trained here on FER2013, reads each face and its
   mirror image in 48 by 48 grey pixels. EfficientNet-B0 from [EmotiEffLib](https://github.com/sb-ai-lab/EmotiEffLib)
-  (Apache-2.0) reads it in 224 by 224 colour. A top score under 50% is reported as uncertain. The second model was trained on
-  AffectNet, whose photos are licensed for research, so check that before any commercial use.
+  (Apache-2.0), with last layers trained here, reads it in colour and counts for 80%. A top score under 50% is reported as uncertain. The second model was trained on
+  AffectNet and RAF-DB, whose photos are licensed for research, so check that before any commercial use.
 - **Photo advice:** a face that is blurry, dark, washed out, very small or cut off is still read, with a note to trust it
   less. The limits come from damaging photos step by step until the model changed its answer.
 - **Video:** up to 30 moments, spread evenly, are read one at a time. The video file itself never leaves the device. A moment
@@ -167,7 +169,7 @@ GitHub runs all of this on every push, the browser test included, against a real
 - FER2013 is small, grey and noisily labelled. Fear and sadness are often missed.
 - Retraining compares candidates on the test set, so repeated retraining slowly makes that score optimistic. A separate
   validation split would fix this.
-- Only one feedback photo was used in the current model, so the scores come from FER2013 alone.
+- Retraining from feedback changes only the smaller, FER2013 part of the blend. It has used one feedback photo so far.
 
 ## Credits
 

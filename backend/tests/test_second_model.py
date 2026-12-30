@@ -1,4 +1,4 @@
-"""The served scores are the average of two models, and large photos are opened without filling the server's memory."""
+"""The served scores blend two models, and large photos are opened without filling the server's memory."""
 
 import cv2
 import numpy as np
@@ -15,15 +15,15 @@ def vector(result):
     return np.array(list(result["probabilities"].values()))
 
 
-def test_scores_are_the_average_of_both_models():
+def test_scores_blend_both_models():
     both = prediction_service.predictor
     first = OnnxEmotionPredictor(settings.MODEL_ONNX_PATH)
     faces = [PORTRAIT, PORTRAIT[60:360, 120:420], cv2.cvtColor(PORTRAIT, cv2.COLOR_BGR2GRAY)]
     for face, alone, joined in zip(faces, first.predict_batch(faces), both.predict_batch(faces)):
         second = both.second.scores(face)
         assert second.sum() == pytest.approx(1, abs=1e-5)
-        np.testing.assert_allclose(vector(joined), (vector(alone) + second) / 2, atol=1e-6)
-    assert both.model_version == f"{first.model_version} + EfficientNetB0-vgaf"
+        np.testing.assert_allclose(vector(joined), (1 - both.second.weight) * vector(alone) + both.second.weight * second, atol=1e-6)
+    assert both.model_version == f"{first.model_version} + {both.second.version}"
 
 
 def test_boxes_of_a_large_photo_are_in_its_own_pixels():
