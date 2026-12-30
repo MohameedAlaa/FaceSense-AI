@@ -16,7 +16,8 @@ ones can be used to retrain the model.
 | Photos that do not also appear in the training set | 6,309 | **60.9%** | **0.57** |
 | Full test set | 7,178 | 62.8% | 0.61 |
 
-869 test photos are also in the training set, so the first row is the fair one.
+869 test photos are also in the training set, so the first row is the fair one. `python scripts/evaluate_model.py`
+reproduces these numbers in about two minutes.
 
 F1 per expression on the full test set: happy 0.84, surprise 0.76, disgust 0.67, neutral 0.60, angry 0.56, sad 0.49,
 fear 0.37. The app's Model page shows what each expression is mistaken for.
