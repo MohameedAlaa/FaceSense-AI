@@ -109,8 +109,8 @@ images go in `Data(FER2013)/train` and `Data(FER2013)/test`.
    address, which is IPv6 only on the free plan.
 2. **Render:** New, Blueprint, this repository. It reads `render.yaml` and asks for one value: `DATABASE_URL`, the address
    above. For your own copy, change the site address in `CORS_ALLOWED_ORIGINS` first. The tables are created on the first start.
-3. **Vercel:** import this repository with `frontend` as the root directory, and set `VITE_API_BASE_URL` to the Render address
-   followed by `/api/v1` if it differs from the one in `frontend/.env.production`.
+3. **Vercel:** import this repository with `frontend` as the root directory. `frontend/vercel.json` passes `/api` on to Render,
+   because some networks cannot reach `onrender.com` directly. If your Render address differs, change it there.
 4. Create the administrator, as above. `ADMIN_BOOTSTRAP_KEY` is in the Render service's Environment page.
 
 Render's free plan sleeps after 15 minutes without visitors. The app says so while the server wakes, which can take a minute.
