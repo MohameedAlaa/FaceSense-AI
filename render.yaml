@@ -17,6 +17,9 @@ services:
         generateValue: true
       - key: DATABASE_URL # Supabase > Connect > Session pooler (port 5432); the direct address is IPv6 only
         sync: false
+      # A live camera manages about 25 here. The default, 600, suits a faster computer.
+      - key: RATE_LIMIT_PREDICT
+        value: 60/minute
       - key: DATABASE_MAX_OVERFLOW
         value: 5
       - key: CORS_ALLOWED_ORIGINS

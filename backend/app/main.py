@@ -10,12 +10,14 @@ from sqlalchemy.orm import Session
 from backend.app.db.session import get_db, check_db_connection
 
 from backend.app.api.v1.api import api_router
+from backend.app.core.body_limit import BodySizeLimit
 from backend.app.core.config import settings
 from backend.app.schemas.common import HealthResponse
 from backend.app.services.prediction_service import (
     ImageDecodeError,
     NoFaceDetectedError,
     BackendError,
+    ServerBusyError,
 )
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,10 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )
+
+# The largest photo plus the form around it
+MAX_BODY_BYTES = (settings.MAX_IMAGE_UPLOAD_MB + 1) * 1024 * 1024
+app.add_middleware(BodySizeLimit, max_bytes=MAX_BODY_BYTES)
 
 # Configure CORS
 app.add_middleware(
@@ -69,6 +75,15 @@ async def no_face_exception_handler(request: Request, exc: NoFaceDetectedError):
     )
 
 
+@app.exception_handler(ServerBusyError)
+async def server_busy_exception_handler(request: Request, exc: ServerBusyError):
+    return JSONResponse(
+        status_code=503,
+        content={"error": "ServerBusyError", "detail": str(exc)},
+        headers={"Retry-After": "5"},
+    )
+
+
 @app.exception_handler(BackendError)
 async def generic_backend_exception_handler(request: Request, exc: BackendError):
     return JSONResponse(
@@ -98,6 +113,7 @@ def root_health(db: Optional[Session] = Depends(get_db)) -> HealthResponse:
         service=settings.PROJECT_NAME,
         version=settings.VERSION,
         database=db_status,
+        commit=settings.COMMIT,
     )
 
 

@@ -21,4 +21,5 @@ def get_health(db: Optional[Session] = Depends(get_db)) -> HealthResponse:
         service=settings.PROJECT_NAME,
         version=settings.VERSION,
         database=db_status,
+        commit=settings.COMMIT,
     )

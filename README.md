@@ -47,9 +47,10 @@ flowchart LR
 - **Model:** a residual CNN with 1,259,751 parameters that reads 48 by 48 grey pixels. Each face and its mirror image are
   scored and averaged. A top score under 50% is reported as uncertain.
 - **Server:** needs no PyTorch. It peaked at 436 MB in a test with 21 megapixel photos.
-- **Privacy:** photos and video frames are read, then discarded. Only a face that someone labels is stored.
-- **Security:** Argon2id passwords, JWT sign-in, rate limits, upload size and pixel limits, and a refusal to start with a
-  missing or published secret. Row level security closes Supabase's public data API.
+- **Privacy:** photos and video frames are read, then discarded. Only a face that someone labels is stored, and they
+  can delete it, or their whole account, at any time.
+- **Security:** Argon2id passwords, JWT sign-in, rate limits per visitor and per account, upload size and pixel limits, a
+  bounded photo queue, and a refusal to start with a missing or published secret. Row level security closes Supabase's public data API.
 
 ## Run it
 
@@ -116,6 +117,7 @@ images go in `Data(FER2013)/train` and `Data(FER2013)/test`.
 4. Create the administrator, as above. `ADMIN_BOOTSTRAP_KEY` is in the Render service's Environment page.
 
 Render's free plan sleeps after 15 minutes without visitors. The app says so while the server wakes, which can take a minute.
+After a push, `/health` shows the commit that is really running.
 
 ## Test
 
@@ -126,6 +128,24 @@ cd frontend; node --test tests/*.test.mjs
 ```
 
 Most of the `tests` folder needs the FER2013 images and the PyTorch checkpoint, and is skipped without them.
+
+`frontend/tests/browser.mjs` walks through the built site in a real browser. It needs the API running on an **empty**
+database with `ADMIN_BOOTSTRAP_KEY` set, and the same key in its own terminal:
+
+```powershell
+cd frontend
+npm install --no-save playwright-core
+npm run build
+npx vite preview
+```
+
+Leave that running, and in another terminal in the same folder:
+
+```powershell
+$env:CHROME = "C:\Program Files\Google\Chrome\Application\chrome.exe"; node tests/browser.mjs
+```
+
+GitHub runs all of this on every push, the browser test included, against a real PostgreSQL.
 
 ## Known limits
 

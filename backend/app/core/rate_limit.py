@@ -42,14 +42,15 @@ class RateLimiter:
             return self._cleanup_locked(now)
 
     def __call__(self, request: Request):
+        # uvicorn takes this from X-Forwarded-For. The website's proxy sets that header itself, but someone calling
+        # the API directly may be able to invent it, so sign-in and photo reading have limits that ignore the address.
+        client_ip = request.client.host if request.client else "127.0.0.1"
+        self.hit(f"{client_ip}:{request.url.path}")
+
+    def hit(self, key: str) -> None:
+        """Count one use of key, or answer 429 when it has none left."""
         if not settings.RATE_LIMIT_ENABLED:
             return
-
-        # Simple IP-based keying for now
-        # In a real app behind proxy, might use request.headers.get("X-Forwarded-For")
-        client_ip = request.client.host if request.client else "127.0.0.1"
-        key = f"{client_ip}:{request.url.path}"
-        
         now = time.time()
         
         with self.lock:
@@ -93,7 +94,9 @@ def parse_rate_limit(rate_limit_str: str) -> Tuple[int, int]:
 predict_times, predict_secs = parse_rate_limit(settings.RATE_LIMIT_PREDICT)
 feedback_times, feedback_secs = parse_rate_limit(settings.RATE_LIMIT_FEEDBACK)
 auth_times, auth_secs = parse_rate_limit(settings.RATE_LIMIT_AUTH)
+account_times, account_secs = parse_rate_limit(settings.RATE_LIMIT_ACCOUNT)
 
 rate_limit_predict = RateLimiter(times=predict_times, seconds=predict_secs)
 rate_limit_feedback = RateLimiter(times=feedback_times, seconds=feedback_secs)
 rate_limit_auth = RateLimiter(times=auth_times, seconds=auth_secs)
+rate_limit_account = RateLimiter(times=account_times, seconds=account_secs)

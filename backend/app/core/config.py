@@ -44,6 +44,9 @@ class Settings(BaseModel):
     API_V1_STR: str = "/api/v1"
     DESCRIPTION: str = "REST API foundation for FaceSense AI Emotion Detection and Feedback Management"
 
+    # Set by Render. Shows which version is really running.
+    COMMIT: Optional[str] = os.getenv("RENDER_GIT_COMMIT")
+
     # CORS settings
     CORS_ALLOWED_ORIGINS: str = Field(
         default=os.getenv(
@@ -162,6 +165,8 @@ class Settings(BaseModel):
     RATE_LIMIT_PREDICT: str = Field(default=os.getenv("RATE_LIMIT_PREDICT", "600/minute"))
     RATE_LIMIT_FEEDBACK: str = Field(default=os.getenv("RATE_LIMIT_FEEDBACK", "60/minute"))
     RATE_LIMIT_AUTH: str = Field(default=os.getenv("RATE_LIMIT_AUTH", "10/minute"))
+    # Password checks for one account, whatever address they come from
+    RATE_LIMIT_ACCOUNT: str = Field(default=os.getenv("RATE_LIMIT_ACCOUNT", "20/hour"))
     RATE_LIMIT_MAX_KEYS: int = Field(
         default=int(os.getenv("RATE_LIMIT_MAX_KEYS", "10000")),
         description="Maximum number of in-memory rate-limit tracking keys before oldest-entry eviction",

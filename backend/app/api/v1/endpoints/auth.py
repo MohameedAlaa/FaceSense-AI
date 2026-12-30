@@ -7,9 +7,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
-from backend.app.core.security import create_access_token
+from backend.app.core.security import create_access_token, verify_password
 from backend.app.db.session import require_db
 from backend.app.schemas.auth import (
+    AccountDeleteRequest,
     AdminBootstrapRequest,
     UserRegisterRequest,
     TokenResponse,
@@ -17,7 +18,7 @@ from backend.app.schemas.auth import (
 )
 from backend.app.services.auth_service import auth_service
 from backend.app.core.dependencies import get_current_active_user
-from backend.app.core.rate_limit import rate_limit_auth
+from backend.app.core.rate_limit import rate_limit_account, rate_limit_auth
 from backend.app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -102,6 +103,7 @@ def login(
     db: Session = Depends(require_db), form_data: OAuth2PasswordRequestForm = Depends()
 ) -> Any:
     """OAuth2 compatible token login, get an access token for future requests."""
+    rate_limit_account.hit(form_data.username.lower()[:255])  # no account has a longer address
     user = auth_service.authenticate_user(
         db, email=form_data.username, password=form_data.password
     )
@@ -127,3 +129,17 @@ def get_current_user_info(
 ) -> Any:
     """Get current user info."""
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(rate_limit_auth)])
+def delete_account(
+    request: AccountDeleteRequest,
+    db: Session = Depends(require_db),
+    user: User = Depends(get_current_active_user),
+) -> None:
+    """Deletes the signed-in account and every label and face crop it saved."""
+    rate_limit_account.hit(user.email.lower())
+    if not verify_password(request.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="That password is not right.")
+    if not auth_service.delete_user(db, user):
+        raise HTTPException(status_code=409, detail="You are the only administrator, so this account must stay.")

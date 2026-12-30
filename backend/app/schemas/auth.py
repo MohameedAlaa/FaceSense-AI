@@ -25,6 +25,9 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
 
+class AccountDeleteRequest(BaseModel):
+    password: str
+
 class AdminBootstrapRequest(BaseModel):
     email: str = Field(..., pattern=EMAIL_REGEX)
     password: str = Field(..., min_length=8, description="Password must be at least 8 characters")

@@ -4,9 +4,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.config import settings
+from backend.app.core.security import create_access_token
 from backend.app.db.base import Base
 from backend.app.db.session import check_db_connection
 from backend.app.models.feedback import FeedbackRecord
+from backend.app.models.user import User
 from backend.app.schemas.feedback import FeedbackCreateRequest
 from backend.app.services.feedback_service import FeedbackService
 from ml.feedback.collector import FeedbackState
@@ -65,8 +67,8 @@ def test_feedback_record_unique_constraint(test_db_session: Session):
     test_db_session.rollback()
 
 
-def test_dual_write_service(tmp_path, test_db_session: Session):
-    """Verify FeedbackService persists to both JSONL and DB when session is supplied."""
+def test_feedback_goes_to_the_database_only(tmp_path, test_db_session: Session):
+    """A second copy on the server's disk would outlive a deletion."""
     service = FeedbackService(feedback_dir=tmp_path)
     req = FeedbackCreateRequest(
         feedback_type="incorrect",
@@ -80,49 +82,40 @@ def test_dual_write_service(tmp_path, test_db_session: Session):
     assert resp.status == "success"
     assert resp.record_id.startswith("fb_")
 
-    # Verify written to DB
-    stmt = select(FeedbackRecord).where(FeedbackRecord.feedback_id == resp.record_id)
-    db_rec = test_db_session.scalar(stmt)
-    assert db_rec is not None
+    db_rec = test_db_session.scalar(select(FeedbackRecord).where(FeedbackRecord.feedback_id == resp.record_id))
     assert db_rec.state == "incorrect"
     assert db_rec.predicted_emotion == "neutral"
     assert db_rec.corrected_emotion == "sad"
     assert db_rec.notes == "Actually sad"
-
-    # Verify written to JSONL
-    jsonl_records = service.collector.load_feedback_records()
-    assert len(jsonl_records) == 1
-    assert jsonl_records[0]["feedback_id"] == resp.record_id
+    assert db_rec.model_version
+    assert service.collector.load_feedback_records() == []
 
 
-def test_dual_write_db_failure_fallback(tmp_path, monkeypatch):
-    """Verify that if DB commit raises an exception, the JSONL write still succeeds."""
+def test_without_a_database_feedback_goes_to_the_log(tmp_path):
     service = FeedbackService(feedback_dir=tmp_path)
-    req = FeedbackCreateRequest(
-        feedback_type="correct",
-        predicted_emotion="happy",
-        confidence=0.99,
-        notes="Great prediction",
-    )
+    resp = service.create_feedback(FeedbackCreateRequest(feedback_type="correct", predicted_emotion="happy", confidence=0.9))
+    assert [r["feedback_id"] for r in service.collector.load_feedback_records()] == [resp.record_id]
 
-    class BrokenSession:
-        def add(self, obj):
-            pass
-        def commit(self):
-            raise RuntimeError("Database connection suddenly dropped!")
-        def rollback(self):
-            pass
 
-    broken_db = BrokenSession()
-    # Should not raise exception
-    resp = service.create_feedback(req, db=broken_db)
-    assert resp.status == "success"
-    assert resp.record_id.startswith("fb_")
+def test_a_lost_write_is_never_reported_as_saved(client_with_db, test_db_session, monkeypatch):
+    """Hosted disks are wiped, so the database failing means the label is lost: the person must hear it."""
+    from sqlalchemy.exc import OperationalError
 
-    # JSONL must still contain the record
-    jsonl_records = service.collector.load_feedback_records()
-    assert len(jsonl_records) == 1
-    assert jsonl_records[0]["feedback_id"] == resp.record_id
+    test_db_session.add(FeedbackRecord(feedback_id="fb_old", state="correct", predicted_emotion="happy", confidence=0.9))
+    test_db_session.commit()
+    admin = User(email="boss@example.com", password_hash="pw", role="admin")
+    test_db_session.add(admin)
+    test_db_session.commit()
+    headers = {"Authorization": f"Bearer {create_access_token(admin.id, 'admin')}"}
+
+    def broken():
+        raise OperationalError("INSERT", {}, Exception("connection dropped"))
+
+    monkeypatch.setattr(test_db_session, "commit", broken)
+    body = {"feedback_type": "correct", "predicted_emotion": "happy", "confidence": 0.99}
+    assert client_with_db.post("/api/v1/feedback", json=body).status_code == 503
+    decision = client_with_db.patch("/api/v1/feedback/review/fb_old/decision", json={"decision": "approve"}, headers=headers)
+    assert decision.status_code == 503
 
 
 def test_get_stats_from_db(tmp_path, test_db_session: Session):

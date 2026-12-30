@@ -1,10 +1,11 @@
 import base64
 import logging
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import cv2
 import numpy as np
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
@@ -32,10 +33,9 @@ def _encode_crop(image: np.ndarray) -> bytes:
 
 class FeedbackService:
     """
-    Feedback service providing dual-write support:
-    - Primary write: structured JSONL via FeedbackCollector
-    - Secondary write: PostgreSQL database via SQLAlchemy FeedbackRecord
-    Gracefully handles database unavailability without interrupting service.
+    Stores feedback in the database. Without one configured, as on a developer's computer, it goes to a JSONL log and
+    image files instead. A database that fails is an error the caller sees: a hosted server's disk is wiped, so quietly
+    writing there would lose the label.
     """
 
     def __init__(self, feedback_dir: Optional[Path] = None):
@@ -60,8 +60,7 @@ class FeedbackService:
         """
         Processes feedback request:
         1. Decodes and saves face crop image if provided.
-        2. Primary write: Appends record to JSONL via FeedbackCollector.
-        3. Secondary write: Inserts record into database if session is provided.
+        2. Inserts it into the database, or into the JSONL log when there is no database.
         """
         source_val = str(request.source).strip().lower() if request.source else "upload"
         metadata: Dict[str, Any] = {}
@@ -81,7 +80,7 @@ class FeedbackService:
         else:
             fb_state = FeedbackState.UNCERTAIN
 
-        image_data: Optional[bytes] = None
+        crop_img: Optional[np.ndarray] = None
         if request.image_base64:
             raw_b64 = request.image_base64
             if "," in raw_b64:
@@ -96,58 +95,39 @@ class FeedbackService:
             if crop_img is None or crop_img.size == 0:
                 raise ValueError("Failed to decode base64 image data into valid image: corrupted or invalid image format")
 
-            image_data = _encode_crop(crop_img)
-            # 1. Primary storage: JSONL via FeedbackCollector with real face crop
-            record = self.collector.save_face_crop_and_add_feedback(
-                frame_or_face=crop_img,
-                predicted_emotion=request.predicted_emotion,
-                confidence=request.confidence,
-                corrected_emotion=request.corrected_emotion,
-                bounding_box=request.bounding_box,
-                state=fb_state,
-                metadata=metadata,
-            )
-        else:
-            # If no real source image is provided, do NOT fabricate an image. Store image_path = None.
-            record = self.collector.add_feedback(
-                image_path=None,
-                predicted_emotion=request.predicted_emotion,
-                confidence=request.confidence,
-                corrected_emotion=request.corrected_emotion,
-                bounding_box=request.bounding_box,
-                state=fb_state,
-                metadata=metadata,
-            )
-        record_id = record["feedback_id"]
-
-        # 2. Secondary storage: PostgreSQL database (additive, resilient)
+        answer = dict(
+            predicted_emotion=request.predicted_emotion,
+            confidence=request.confidence,
+            corrected_emotion=request.corrected_emotion,
+            bounding_box=request.bounding_box,
+            state=fb_state,
+        )
         if db is not None:
-            try:
-                db_record = FeedbackRecord(
-                    feedback_id=record_id,
-                    user_id=user_id,
-                    source=source_val,
-                    face_index=request.face_index,
-                    state=record.get("state", fb_state.value),
-                    predicted_emotion=record.get("predicted_emotion", request.predicted_emotion),
-                    confidence=float(record.get("confidence", request.confidence)),
-                    corrected_emotion=record.get("corrected_emotion"),
-                    image_path=record.get("image_path"),
-                    image_data=image_data,
-                    bounding_box=record.get("bounding_box"),
-                    notes=request.notes,
-                    model_version=record.get("model_version"),
-                    extra_metadata=record.get("metadata"),
-                )
-                db.add(db_record)
-                db.commit()
-                db.refresh(db_record)
-                logger.info("Feedback persisted to database: %s (id=%s, source=%s)", record_id, db_record.id, source_val)
-            except Exception as e:
-                db.rollback()
-                logger.warning(
-                    "Failed to persist feedback to database (JSONL write succeeded): %s", e
-                )
+            record_id = f"fb_{uuid.uuid4().hex}"
+            valid = self.collector.validate_record(image_path=None, **answer)
+            db.add(FeedbackRecord(
+                feedback_id=record_id,
+                user_id=user_id,
+                source=source_val,
+                face_index=request.face_index,
+                state=valid["state"],
+                predicted_emotion=valid["predicted_emotion"],
+                confidence=valid["confidence"],
+                corrected_emotion=valid["corrected_emotion"],
+                image_path=f"{record_id}.jpg" if crop_img is not None else None,
+                image_data=_encode_crop(crop_img) if crop_img is not None else None,
+                bounding_box=valid["bounding_box"],
+                notes=request.notes,
+                model_version=self.collector.default_model_version,
+                extra_metadata=metadata,
+            ))
+            db.commit()
+            logger.info("Feedback saved: %s (source=%s)", record_id, source_val)
+        elif crop_img is not None:
+            record_id = self.collector.save_face_crop_and_add_feedback(crop_img, metadata=metadata, **answer)["feedback_id"]
+        else:
+            # Without a real source image, do NOT fabricate one
+            record_id = self.collector.add_feedback(image_path=None, metadata=metadata, **answer)["feedback_id"]
 
         return FeedbackCreateResponse(
             status="success",
@@ -259,6 +239,14 @@ class FeedbackService:
         ).all()
         total = db.scalar(select(func.count(FeedbackRecord.id)).where(mine)) or 0
         return {"total": total, "items": [r.to_dict() for r in records]}
+
+    def delete_for_user(self, feedback_id: str, user_id: int, db: Session) -> bool:
+        """Delete one of the user's own records. False when they have no such record."""
+        gone = db.execute(
+            delete(FeedbackRecord).where(FeedbackRecord.feedback_id == feedback_id, FeedbackRecord.user_id == user_id)
+        ).rowcount
+        db.commit()
+        return gone > 0
 
     def list_feedback(
         self,
@@ -444,22 +432,15 @@ class FeedbackService:
                     resolved_label = "neutral"
 
         # 1. Update DB if available
-        db_updated = False
         if db is not None:
-            try:
-                stmt = select(FeedbackRecord).where(FeedbackRecord.feedback_id == feedback_id)
-                db_record = db.scalar(stmt)
-                if db_record is not None:
-                    db_record.review_status = target_status
-                    db_record.final_label = resolved_label
-                    db_record.reviewed_at = reviewed_at
-                    db_record.reviewed_by_id = reviewer_id
-                    db.commit()
-                    db.refresh(db_record)
-                    db_updated = True
-            except Exception as e:
-                db.rollback()
-                logger.warning("Database review decision update failed, continuing with JSONL: %s", e)
+            stmt = select(FeedbackRecord).where(FeedbackRecord.feedback_id == feedback_id)
+            db_record = db.scalar(stmt)
+            if db_record is not None:
+                db_record.review_status = target_status
+                db_record.final_label = resolved_label
+                db_record.reviewed_at = reviewed_at
+                db_record.reviewed_by_id = reviewer_id
+                db.commit()
 
         # 2. Update JSONL store for redundancy
         try:

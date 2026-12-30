@@ -28,6 +28,24 @@ export default function HistoryPage() {
     }
   }, []);
 
+  async function remove(id) {
+    if (!window.confirm('Delete this label and its face picture? This cannot be undone.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await feedbackApi.deleteMine(id);
+    } catch (problem) {
+      if (problem.status !== 404) {
+        setError(problem.message);
+        setBusy(false);
+        return;
+      }
+    }
+    setItems((old) => old.filter((item) => item.feedback_id !== id));
+    setTotal((old) => old - 1);
+    setBusy(false);
+  }
+
   useEffect(() => {
     load(0);
   }, [load]);
@@ -56,6 +74,15 @@ export default function HistoryPage() {
               <p className="text-sm text-soft">{REVIEW[item.review_status]}</p>
               <p className="text-sm text-soft">{new Date(item.created_at).toLocaleDateString()}</p>
             </div>
+            <button
+              type="button"
+              className="link min-h-11 justify-self-start"
+              disabled={busy}
+              aria-label={`Delete label ${index + 1}`}
+              onClick={() => remove(item.feedback_id)}
+            >
+              Delete
+            </button>
           </li>
         ))}
       </ul>

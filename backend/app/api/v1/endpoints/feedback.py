@@ -72,7 +72,7 @@ def submit_feedback(
 ) -> FeedbackCreateResponse:
     """
     Submits user feedback (correct, incorrect, or uncertain) for model predictions,
-    persisting to structured JSONL logs and PostgreSQL database (if connected).
+    persisting to the database, or to a local JSONL log when no database is configured.
     """
     user_id = current_user.id if current_user else None
     return feedback_service.create_feedback(request, db=db, user_id=user_id)
@@ -214,6 +214,17 @@ def get_feedback_image(
     if img_path is None:
         raise HTTPException(status_code=404, detail="Image not found.")
     return FileResponse(path=img_path, media_type="image/jpeg")
+
+
+@router.delete("/{feedback_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Feedback"])
+def delete_my_feedback(
+    feedback_id: str,
+    db: Session = Depends(require_db),
+    user: User = Depends(get_current_active_user),
+) -> None:
+    """Deletes one of the signed-in user's own labels, with its face crop."""
+    if not feedback_service.delete_for_user(feedback_id, user.id, db):
+        raise HTTPException(status_code=404, detail="That label no longer exists.")
 
 
 @router.get("/mine", response_model=FeedbackHistoryResponse, tags=["Feedback"])

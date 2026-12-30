@@ -1,15 +1,14 @@
 """
 Regression and Integration Tests for Face Crop Feedback Storage
 Verifies:
-1. Real face crop base64 is decoded, saved to disk, and recorded in feedback store.
-2. When image_base64 is omitted, image_path is None and NO fake image is written to disk.
+1. Real face crop base64 is decoded and stored with its record.
+2. When image_base64 is omitted, image_path is None and NO fake image is stored.
 3. Bounding box coordinates [x, y, w, h] and face_index are persisted accurately.
 4. Multi-face independent crops map accurately to each distinct face.
 5. Invalid image payloads are safely rejected.
 """
 
 import base64
-from pathlib import Path
 import cv2
 import numpy as np
 import pytest
@@ -18,12 +17,19 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.core.config import settings
 from backend.app.core.security import create_access_token
+from backend.app.models.feedback import FeedbackRecord
 from backend.app.models.user import User
 
 
 @pytest.fixture
 def test_client():
     return TestClient(app)
+
+
+def _stored(session, record_id):
+    record = session.query(FeedbackRecord).filter_by(feedback_id=record_id).one()
+    crop = cv2.imdecode(np.frombuffer(record.image_data, np.uint8), cv2.IMREAD_COLOR) if record.image_data else None
+    return record, crop
 
 
 def _create_synthetic_face_jpeg_base64(width=100, height=100, color=(120, 140, 180)):
@@ -38,7 +44,7 @@ def _create_synthetic_face_jpeg_base64(width=100, height=100, color=(120, 140, 1
     return f"data:image/jpeg;base64,{b64_str}", img
 
 
-def test_feedback_submission_with_real_crop(client_with_db, tmp_path):
+def test_feedback_submission_with_real_crop(client_with_db, test_db_session):
     """Submitting feedback with valid image_base64 stores the real image crop and its metadata."""
     b64_crop, orig_img = _create_synthetic_face_jpeg_base64(120, 120)
 
@@ -58,37 +64,18 @@ def test_feedback_submission_with_real_crop(client_with_db, tmp_path):
     assert data["status"] == "success"
     record_id = data["record_id"]
 
-    # Verify JSONL record in the isolated test feedback directory
-    log_file = tmp_path / settings.FEEDBACK_LOG_FILE
-    assert log_file.exists(), "Feedback log file should exist in isolated storage"
-
-    import json
-    with open(log_file, "r", encoding="utf-8") as f:
-        records = [json.loads(line) for line in f if line.strip()]
-
-    matched = [r for r in records if r.get("feedback_id") == record_id]
-    assert len(matched) == 1
-    rec = matched[0]
-
-    assert rec["state"] == "correct"
-    assert rec["predicted_emotion"] == "happy"
-    assert rec["bounding_box"] == [50, 60, 120, 120]
-    assert rec["metadata"].get("face_index") == 0
-    assert rec["image_path"] is not None
-
-    # Verify physical file existence and dimensions
-    saved_file = Path(rec["image_path"])
-    assert saved_file.exists(), f"Crop image file must exist: {saved_file}"
-    assert saved_file.stat().st_size > 1000, "Crop file must be a real image with non-trivial size"
-
-    decoded = cv2.imread(str(saved_file))
-    assert decoded is not None
-    assert decoded.shape == (120, 120, 3)
+    record, crop = _stored(test_db_session, record_id)
+    assert record.state == "correct"
+    assert record.predicted_emotion == "happy"
+    assert record.bounding_box == [50, 60, 120, 120]
+    assert record.face_index == 0
+    assert record.image_path is not None
+    assert crop.shape == (120, 120, 3)
     # Ensure it's NOT a flat black image
-    assert decoded.mean() > 10.0
+    assert crop.mean() > 10.0
 
 
-def test_feedback_submission_without_crop_does_not_create_fake_image(client_with_db, tmp_path):
+def test_feedback_submission_without_crop_does_not_create_fake_image(client_with_db, test_db_session):
     """When image_base64 is omitted, image_path must be None and NO fake image should be written."""
     payload = {
         "feedback_type": "uncertain",
@@ -104,26 +91,14 @@ def test_feedback_submission_without_crop_does_not_create_fake_image(client_with
     assert response.status_code == 201
     record_id = response.json()["record_id"]
 
-    import json
-    log_file = tmp_path / settings.FEEDBACK_LOG_FILE
-    with open(log_file, "r", encoding="utf-8") as f:
-        records = [json.loads(line) for line in f if line.strip()]
-
-    matched = [r for r in records if r.get("feedback_id") == record_id]
-    assert len(matched) == 1
-    rec = matched[0]
-
-    assert rec["image_path"] is None, "When image_base64 is omitted, image_path must be None"
-    assert rec["bounding_box"] == [200, 150, 80, 80]
-    assert rec["metadata"].get("face_index") == 1
-
-    # Check images directory in tmp_path to ensure no dummy file was created
-    images_dir = tmp_path / "images"
-    created_files = list(images_dir.glob("*.jpg")) if images_dir.exists() else []
-    assert len(created_files) == 0, "No dummy 48x48 image should be created when image_base64 is None"
+    record, crop = _stored(test_db_session, record_id)
+    assert record.image_path is None, "When image_base64 is omitted, image_path must be None"
+    assert crop is None, "No dummy image should be created when image_base64 is None"
+    assert record.bounding_box == [200, 150, 80, 80]
+    assert record.face_index == 1
 
 
-def test_multi_face_independent_crops(client_with_db, tmp_path):
+def test_multi_face_independent_crops(client_with_db, test_db_session):
     """Submitting feedback for Face 01 and Face 02 produces two distinct records with their respective crops."""
     b64_face1, _ = _create_synthetic_face_jpeg_base64(80, 80, color=(100, 150, 200))
     b64_face2, _ = _create_synthetic_face_jpeg_base64(95, 95, color=(200, 100, 150))
@@ -159,23 +134,13 @@ def test_multi_face_independent_crops(client_with_db, tmp_path):
     assert res2.status_code == 201
     id2 = res2.json()["record_id"]
 
-    import json
-    log_file = tmp_path / settings.FEEDBACK_LOG_FILE
-    with open(log_file, "r", encoding="utf-8") as f:
-        records = [json.loads(line) for line in f if line.strip()]
-
-    r1 = next(r for r in records if r.get("feedback_id") == id1)
-    r2 = next(r for r in records if r.get("feedback_id") == id2)
-
-    assert r1["bounding_box"] == [50, 50, 80, 80]
-    assert r1["metadata"].get("face_index") == 0
-    assert r2["bounding_box"] == [300, 150, 95, 95]
-    assert r2["metadata"].get("face_index") == 1
-    assert r1["image_path"] != r2["image_path"]
-
-    # Verify physical file dimensions match each face
-    img1 = cv2.imread(r1["image_path"])
-    img2 = cv2.imread(r2["image_path"])
+    r1, img1 = _stored(test_db_session, id1)
+    r2, img2 = _stored(test_db_session, id2)
+    assert r1.bounding_box == [50, 50, 80, 80]
+    assert r1.face_index == 0
+    assert r2.bounding_box == [300, 150, 95, 95]
+    assert r2.face_index == 1
+    assert r1.image_path != r2.image_path
     assert img1.shape == (80, 80, 3)
     assert img2.shape == (95, 95, 3)
 
@@ -192,10 +157,8 @@ def test_invalid_image_base64_rejected(client_with_db):
     assert response.status_code == 422
 
 
-def test_crop_survives_losing_the_disk_and_shows_in_history(client_with_db, test_db_session, isolated_feedback_service):
+def test_crop_survives_losing_the_disk_and_shows_in_history(client_with_db, test_db_session):
     """Hosted disks are wiped on deploy: the crop must come from the database, for its owner and admins only."""
-    import shutil
-
     users = [User(email=f"{n}@example.com", password_hash="pw", role=r) for n, r in
              (("owner", "user"), ("other", "user"), ("boss", "admin"))]
     test_db_session.add_all(users)
@@ -206,7 +169,6 @@ def test_crop_survives_losing_the_disk_and_shows_in_history(client_with_db, test
     body = {"feedback_type": "incorrect", "predicted_emotion": "sad", "corrected_emotion": "neutral",
             "confidence": 0.6, "image_base64": base64.b64encode(enc).decode()}
     assert client_with_db.post("/api/v1/feedback", json=body, headers=owner).status_code == 201
-    shutil.rmtree(isolated_feedback_service.collector.feedback_dir)
 
     mine = client_with_db.get("/api/v1/feedback/mine", headers=owner).json()
     assert mine["total"] == 1 and mine["items"][0]["corrected_emotion"] == "neutral"

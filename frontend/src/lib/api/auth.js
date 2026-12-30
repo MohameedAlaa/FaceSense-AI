@@ -51,4 +51,7 @@ export const authApi = {
       method: 'GET',
     });
   },
+
+  /** Deletes the signed-in account and everything it saved. */
+  deleteMe: async (password) => request('/auth/me', { method: 'DELETE', body: { password } }),
 };

@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 # Larger photos are shrunk to this side before detection; boxes are returned in original pixels.
 MAX_SIDE = 1600
 
+# Photos accepted at once, the one being read included. The free server needs a few seconds for each.
+MAX_WAITING = 5
+
 
 class BackendError(Exception):
     """Base exception for backend service errors."""
@@ -31,6 +34,11 @@ class NoFaceDetectedError(BackendError):
     pass
 
 
+class ServerBusyError(BackendError):
+    """Raised when too many photos are already waiting."""
+    pass
+
+
 class ImagePredictionService:
     def __init__(
         self,
@@ -41,6 +49,7 @@ class ImagePredictionService:
         self._predictor = predictor
         # One photo at a time: several large ones at once would exhaust a 512 MB server
         self._lock = threading.Lock()
+        self._places = threading.BoundedSemaphore(MAX_WAITING)
 
     @property
     def detector(self) -> FaceDetector:
@@ -77,12 +86,18 @@ class ImagePredictionService:
         Raises:
             ImageDecodeError: If image bytes cannot be decoded.
             NoFaceDetectedError: If no face is detected and allow_fallback is False.
+            ServerBusyError: If too many photos are already waiting.
         """
         if not image_bytes:
             raise ImageDecodeError("Empty image file provided.")
 
-        with self._lock:
-            return self._predict(image_bytes, confidence_threshold, allow_fallback)
+        if not self._places.acquire(blocking=False):
+            raise ServerBusyError("The server is busy with other photos. Try again in a few seconds.")
+        try:
+            with self._lock:
+                return self._predict(image_bytes, confidence_threshold, allow_fallback)
+        finally:
+            self._places.release()
 
     def _predict(
         self, image_bytes: bytes, confidence_threshold: Optional[float], allow_fallback: bool

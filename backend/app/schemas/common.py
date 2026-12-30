@@ -7,3 +7,4 @@ class HealthResponse(BaseModel):
     service: str = "FaceSense AI API"
     version: str = "1.0.0"
     database: Optional[str] = None
+    commit: Optional[str] = None

@@ -1,10 +1,11 @@
 import logging
 import threading
-from sqlalchemy import func
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from typing import Optional
 
+from backend.app.models.feedback import FeedbackRecord
 from backend.app.models.user import User
 from backend.app.schemas.auth import UserRegisterRequest
 from backend.app.core.security import get_password_hash, verify_password
@@ -75,6 +76,18 @@ class AuthService:
         if not verify_password(password, user.password_hash):
             return None
         return user
+
+    def delete_user(self, db: Session, user: User) -> bool:
+        """Delete an account and every label it saved. False for the only administrator: a new one could not be created."""
+        # Locked, so two administrators leaving at once cannot both see the other one
+        admins = db.scalars(select(User.id).where(User.role == "admin").with_for_update()).all()
+        if admins == [user.id]:
+            db.rollback()
+            return False
+        db.execute(delete(FeedbackRecord).where(FeedbackRecord.user_id == user.id))
+        db.execute(delete(User).where(User.id == user.id))
+        db.commit()
+        return True
 
     def get_user_by_email(self, db: Session, email: str) -> Optional[User]:
         return db.query(User).filter(func.lower(User.email) == email.lower()).first()
