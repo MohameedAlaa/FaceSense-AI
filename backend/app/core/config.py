@@ -174,6 +174,7 @@ class Settings(BaseModel):
 
     # ML Configuration & Paths
     MODEL_ONNX_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "checkpoints" / "final" / "emotion.onnx"
+    SECOND_MODEL_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "pretrained" / "enet_b0_8_best_vgaf.onnx"
     MODEL_METADATA_PATH: Path = WORKSPACE_ROOT / "ml" / "models" / "checkpoints" / "final" / "model_metadata.json"
     FEEDBACK_DIR: Path = WORKSPACE_ROOT / "outputs" / "feedback"
     FEEDBACK_LOG_FILE: str = "feedback_records.jsonl"

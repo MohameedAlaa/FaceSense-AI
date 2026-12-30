@@ -17,16 +17,25 @@ ones can be used to retrain the model.
 
 | FER2013 test set | Photos | Accuracy | Macro F1 |
 |---|---:|---:|---:|
-| Photos that do not also appear in the training set | 6,309 | **60.9%** | **0.57** |
-| Full test set | 7,178 | 62.8% | 0.61 |
+| Photos that do not also appear in the training set | 6,309 | **62.8%** | **0.59** |
+| Full test set | 7,178 | 64.0% | 0.62 |
 
 869 test photos are also in the training set, so the first row is the fair one. `python scripts/evaluate_model.py`
-reproduces these numbers in about two minutes.
+reproduces these numbers in a few minutes.
 
-F1 per expression on the full test set: happy 0.84, surprise 0.76, disgust 0.67, neutral 0.60, angry 0.56, sad 0.49,
-fear 0.37. The app's Model page shows what each expression is mistaken for.
+F1 per expression on the full test set: happy 0.87, surprise 0.74, disgust 0.62, neutral 0.60, angry 0.58, sad 0.53,
+fear 0.39. The app's Model page shows what each expression is mistaken for.
 
-A longer fine-tune was tried and not kept: it scored 62.6% accuracy but the same macro F1 (0.57) on the unseen photos.
+FER2013 is small, grey and old, so the models were also compared on 1,015 colour photos, 145 per expression, from a public copy
+of RAF-DB:
+
+| Colour photos | Accuracy | Macro F1 |
+|---|---:|---:|
+| The FER2013 model alone | 40.1% | 0.34 |
+| **Both models averaged (what the app uses)** | **57.3%** | **0.54** |
+
+When the pair is at least half sure, which is half of the time, it is right on 75% of them. Disgust (10%) and surprise (33%)
+stay weak on these photos, and neutral got worse, from 67% to 59%.
 
 ## How it works
 
@@ -34,7 +43,7 @@ A longer fine-tune was tried and not kept: it scored 62.6% accuracy but the same
 flowchart LR
     UI["React app"] -->|photo or frame| API["FastAPI"]
     API --> DET["Face detector (OpenCV SSD)"]
-    DET --> CNN["ResidualEmotionCNN (ONNX Runtime)"]
+    DET --> CNN["Two expression models, averaged (ONNX Runtime)"]
     CNN -->|boxes and scores| UI
     UI -->|corrected label| API
     API --> DB[("PostgreSQL")]
@@ -44,13 +53,15 @@ flowchart LR
 ```
 
 - **Detector:** a Res10 SSD network, run at one or two sizes so small faces in large photos are found.
-- **Model:** a residual CNN with 1,259,751 parameters that reads 48 by 48 grey pixels. Each face and its mirror image are
-  scored and averaged. A top score under 50% is reported as uncertain.
+- **Model:** the average of two. A residual CNN with 1,259,751 parameters, trained here on FER2013, reads each face and its
+  mirror image in 48 by 48 grey pixels. EfficientNet-B0 from [EmotiEffLib](https://github.com/sb-ai-lab/EmotiEffLib)
+  (Apache-2.0) reads it in 224 by 224 colour. A top score under 50% is reported as uncertain. The second model was trained on
+  AffectNet, whose photos are licensed for research, so check that before any commercial use.
 - **Photo advice:** a face that is blurry, dark, washed out, very small or cut off is still read, with a note to trust it
   less. The limits come from damaging photos step by step until the model changed its answer.
 - **Video:** up to 30 moments, spread evenly, are read one at a time. The video file itself never leaves the device. A moment
   that fails is shown as a gap. The timeline follows the largest face, which may not be the same person throughout.
-- **Server:** needs no PyTorch. It peaked at 436 MB in a test with 21 megapixel photos.
+- **Server:** needs no PyTorch. GitHub checks on every push that it stays under 470 MB, even with 24 megapixel photos.
 - **Privacy:** photos and video frames are read, then discarded. Only a face that someone labels is stored, and they
   can delete it, or their whole account, at any time.
 - **Security:** Argon2id passwords, JWT sign-in, rate limits per visitor and per account, upload size and pixel limits, a

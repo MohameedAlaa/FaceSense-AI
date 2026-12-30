@@ -54,13 +54,13 @@ if __name__ == "__main__":
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
 
-    model = OnnxEmotionPredictor(ROOT / "ml/models/checkpoints/final/emotion.onnx")
+    model = OnnxEmotionPredictor(ROOT / "ml/models/checkpoints/final/emotion.onnx",
+                                 second_model_path=ROOT / "ml/models/pretrained/enet_b0_8_best_vgaf.onnx")
     labels = model.class_names
     x, y = load("test", labels)
-    guess = np.concatenate([
-        [labels.index(r["raw_predicted_emotion"]) for r in model.predict_batch(list(x[i : i + 256]))]
-        for i in range(0, len(x), 256)
-    ])
+    with ThreadPoolExecutor(8) as pool:
+        parts = pool.map(lambda i: model.predict_batch(list(x[i : i + 64])), range(0, len(x), 64))
+        guess = np.array([labels.index(r["raw_predicted_emotion"]) for part in parts for r in part])
     clean = unseen(x, load("train", labels)[0])
     metrics = {
         "labels": labels,

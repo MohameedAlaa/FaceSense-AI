@@ -70,5 +70,11 @@ jobs:
           npx vite preview &
           timeout 60 sh -c 'until curl -sf http://localhost:4173/api/v1/health; do sleep 1; done'
           CHROME=$(which google-chrome) node tests/browser.mjs
+          # The free server has 512 MB. Ask for the largest photo it accepts, then read the most memory it ever used.
+          python -c "import cv2; cv2.imwrite('large.jpg', cv2.resize(cv2.imread('public/demo/portrait.jpg'), (4500, 5400)))"
+          for i in 1 2 3; do curl -sf -o /dev/null -F file=@large.jpg http://localhost:8000/api/v1/predict/image; done
+          peak=$(awk '/VmHWM/ { print int($2 / 1024) }' /proc/$(pgrep -f 'uvicorn backend' | head -1)/status)
+          echo "The server used at most $peak MB"
+          [ "$peak" -lt 470 ]
       - name: Every migration can be undone
         run: alembic downgrade base && alembic upgrade head

@@ -92,7 +92,7 @@ function Numbers() {
   const items = [
     [<CountUp key="a" to={unseen.accuracy * 100} format={(value) => `${Math.round(value)}%`} />, 'right on photos it had never seen'],
     [<CountUp key="b" to={unseen.n} />, 'test photos behind that number'],
-    [<CountUp key="c" to={1259751} />, 'parameters, small enough for a free server'],
+    [<CountUp key="c" to={5256540} />, 'parameters in two models that vote on every face'],
     [<CountUp key="d" to={7} />, 'expressions scored for every face'],
   ];
   return (

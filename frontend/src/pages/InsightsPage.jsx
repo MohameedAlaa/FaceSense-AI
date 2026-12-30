@@ -39,7 +39,7 @@ export default function InsightsPage() {
         <h2>What it mistakes for what</h2>
         <p className="max-w-[65ch] text-soft">
           Each row is one labelled expression and shows what the model called it, on the full test set. Fear is the
-          weakest: it is called fear less than a third of the time.
+          weakest: it is called fear only about a third of the time.
         </p>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Confusion table">
           <table className="w-full min-w-[46rem] border-separate border-spacing-1 text-center tabular-nums">
@@ -80,8 +80,14 @@ export default function InsightsPage() {
       <Reveal as="section" className="panel grid gap-3 p-5 sm:p-8">
         <h2>What is inside</h2>
         <p className="max-w-[65ch]">
-          A small residual network with 1,259,751 parameters, trained on FER2013: 48 by 48 pixel grey photos labelled by
-          people. It scores each face and its mirror image, then averages the two. A separate detector finds the faces first.
+          Two models score every face and the average counts. The first was trained for this project on FER2013: 48 by 48
+          pixel grey photos labelled by people. The second is EfficientNet-B0 from{' '}
+          <a className="link" href="https://github.com/sb-ai-lab/EmotiEffLib">EmotiEffLib</a>, which reads larger faces in
+          colour. A separate detector finds the faces first.
+        </p>
+        <p className="max-w-[65ch]">
+          On 1,015 colour photos from RAF-DB, the first model alone was right 40% of the time and the two together 57%. When
+          the pair is at least half sure it is right 75% of the time there; otherwise the app says it is a close call.
         </p>
       </Reveal>
     </div>

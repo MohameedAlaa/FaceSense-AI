@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
+from backend.app.services.prediction_service import prediction_service
 from backend.app.models.feedback import FeedbackRecord
 from backend.app.schemas.feedback import (
     FeedbackCreateRequest,
@@ -118,7 +119,7 @@ class FeedbackService:
                 image_data=_encode_crop(crop_img) if crop_img is not None else None,
                 bounding_box=valid["bounding_box"],
                 notes=request.notes,
-                model_version=self.collector.default_model_version,
+                model_version=prediction_service.predictor.model_version,
                 extra_metadata=metadata,
             ))
             db.commit()

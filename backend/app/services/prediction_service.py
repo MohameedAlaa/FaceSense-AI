@@ -1,9 +1,12 @@
+import io
+import os
 import time
 import logging
 import threading
 from typing import Optional, List, Tuple
 import cv2
 import numpy as np
+from PIL import Image
 
 from backend.app.core.config import settings
 from backend.app.schemas.predict import BoundingBox, FacePredictionItem, ImagePredictionResponse
@@ -15,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 # Larger photos are shrunk to this side before detection; boxes are returned in original pixels.
 MAX_SIDE = 1600
+MAX_PIXELS = int(os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"])  # set in backend/app/__init__.py
 
 # Photos accepted at once, the one being read included. The free server needs a few seconds for each.
 MAX_WAITING = 5
@@ -64,6 +68,7 @@ class ImagePredictionService:
             self._predictor = OnnxEmotionPredictor(
                 model_path=settings.MODEL_ONNX_PATH,
                 confidence_threshold=settings.DEFAULT_CONFIDENCE_THRESHOLD,
+                second_model_path=settings.SECOND_MODEL_PATH,
             )
         return self._predictor
 
@@ -106,19 +111,22 @@ class ImagePredictionService:
         start_time = time.perf_counter()
 
         try:
-            img_bgr = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-        except cv2.error:  # also raised for images over OPENCV_IO_MAX_IMAGE_PIXELS
+            full_size = Image.open(io.BytesIO(image_bytes)).size  # reads only the header
+            # A large JPEG is opened at half size, a quarter of the memory
+            mode = cv2.IMREAD_REDUCED_COLOR_2 if max(full_size) >= 2 * MAX_SIDE else cv2.IMREAD_COLOR
+            fits = full_size[0] * full_size[1] <= MAX_PIXELS
+            img_bgr = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), mode) if fits else None
+        except (cv2.error, OSError, ValueError, Image.DecompressionBombError):
             img_bgr = None
         if img_bgr is None or img_bgr.size == 0:
             raise ImageDecodeError("This photo could not be read. Use a JPEG, PNG or WebP under 25 megapixels.")
 
-        full_h, full_w = img_bgr.shape[:2]
-        scale = max(full_h, full_w) / MAX_SIDE
-        if scale > 1:
-            size = (max(1, round(full_w / scale)), max(1, round(full_h / scale)))
+        h, w = img_bgr.shape[:2]
+        shrink = max(h, w) / MAX_SIDE
+        if shrink > 1:
+            size = (max(1, round(w / shrink)), max(1, round(h / shrink)))
             img_bgr = cv2.resize(img_bgr, size, interpolation=cv2.INTER_AREA)
-        else:
-            scale = 1
+        scale = max(full_size) / max(img_bgr.shape[:2])
 
         bboxes = self.detector.detect_faces(img_bgr)
         is_fallback = False

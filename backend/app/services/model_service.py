@@ -5,6 +5,7 @@ from typing import Optional, Dict, Any
 
 from backend.app.core.config import settings
 from backend.app.schemas.model import ModelInfoResponse
+from backend.app.services.prediction_service import prediction_service
 
 logger = logging.getLogger(__name__)
 
@@ -36,18 +37,17 @@ class ModelInfoService:
             if key not in {"model_architecture", "model_version"}:
                 sanitized_metrics[key] = val
 
-        model_version = raw_metadata.get("model_version", "ResidualEmotionCNN-Candidate-epoch39")
-        architecture = raw_metadata.get("model_architecture", "ResidualEmotionCNN")
+        first = raw_metadata.get("model_architecture", "ResidualEmotionCNN")
 
         return ModelInfoResponse(
-            model_name=model_version,
-            architecture=architecture,
+            model_name=prediction_service.predictor.model_version,
+            architecture=f"{first} + EfficientNet-B0, scores averaged",
             num_classes=len(EMOTION_CLASSES),
             classes=EMOTION_CLASSES,
             device="cpu",
             input_shape=[1, 1, 48, 48],
             status="production",
-            metrics=sanitized_metrics if sanitized_metrics else None,
+            metrics={first: sanitized_metrics} if sanitized_metrics else None,  # measured before the second model joined
         )
 
 

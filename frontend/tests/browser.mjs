@@ -94,7 +94,7 @@ try {
   check((await page.locator('dl > div').count()) === 7, 'a dark photo gets advice and is still read');
 
   // Video: a face for three seconds, then an empty wall
-  const clip = await page.evaluate(async () => {
+  const record = () => page.evaluate(async () => {
     const photo = await createImageBitmap(await (await fetch('/demo/portrait.jpg')).blob());
     const canvas = Object.assign(document.createElement('canvas'), { width: 960, height: 720 });
     const paint = canvas.getContext('2d');
@@ -115,9 +115,23 @@ try {
     recorder.stop();
     clearInterval(timer);
     await stopped;
-    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+    const film = new Blob(parts, { type: 'video/webm' });
+    const player = document.createElement('video');
+    const known = new Promise((resolve) => { player.onloadedmetadata = resolve; });
+    player.src = URL.createObjectURL(film);
+    await known;
+    if (player.duration === Infinity) {
+      const end = new Promise((resolve) => { player.onseeked = resolve; });
+      player.currentTime = 1e9;
+      await end;
+    }
+    const bytes = new Uint8Array(await film.arrayBuffer());
+    return { seconds: player.duration, data: btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')) };
   });
+  // A busy computer can lose most of a recording, so a short one is made again
+  let film = await record();
+  for (let i = 0; i < 3 && film.seconds < 3.5; i += 1) film = await record();
+  const clip = film.data;
   await nav('Video');
   await page.setInputFiles('input[type=file]', { name: 'x.mp4', mimeType: 'video/mp4', buffer: Buffer.from('nonsense') });
   await see('text=cannot play that video');

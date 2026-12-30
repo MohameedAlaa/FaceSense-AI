@@ -2,8 +2,9 @@
 Says what about a face photo makes the reading less reliable.
 
 The limits were measured, not guessed: 145 colour photos were damaged step by step until the model stopped giving the
-answer it gave for the clean photo. Around each limit, a third to a half of the answers had changed. On undamaged photos
-about 1 in 80 gets a warning. A face cut by the photo's lower edge changed its answer in 7 of 19 tries.
+answer it gave for the clean photo. Around each limit, a third to a half of the answers had changed. That was the FER2013
+model alone. The pair now served is as easily fooled by blur but steadier in the dark, so there the advice comes early.
+On undamaged photos about 1 in 80 gets a warning. A face cut by the photo's lower edge changed its answer in 7 of 19 tries.
 """
 
 from typing import List
@@ -11,7 +12,7 @@ from typing import List
 import cv2
 import numpy as np
 
-MIN_SIDE = 40  # the model reads 48 x 48; at 32 pixels 30% of answers changed, at 48 only 4%
+MIN_SIDE = 40  # the model reads 48 x 48; at 32 pixels 30% of the FER2013 model's answers changed, at 48 only 4%
 MIN_LIGHT = 50  # average brightness, 0 to 255
 MAX_WHITE = 0.3  # share of the face burnt out to white
 MIN_CONTRAST = 14  # spread of brightness
