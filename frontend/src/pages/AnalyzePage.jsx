@@ -206,7 +206,7 @@ export default function AnalyzePage() {
             <div className="flex flex-wrap gap-1" role="group" aria-label="Faces found">
               {faces.map((item, index) => (
                 <button key={index} type="button" className={chipClass} aria-pressed={index === selected} onClick={() => setSelected(index)}>
-                  {index + 1} <span className="font-normal capitalize">{headline(item)}</span>
+                  {index + 1} <span className="ml-1 inline-block font-normal first-letter:uppercase">{headline(item)}</span>
                 </button>
               ))}
             </div>

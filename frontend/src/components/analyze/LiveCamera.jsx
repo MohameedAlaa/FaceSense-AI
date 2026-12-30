@@ -71,7 +71,7 @@ export default function LiveCamera({ onSnapshot, onFace }) {
         />
         {reading?.predictions.map((face, index) => (
           <Ring key={index} as="div" mirror on tone={TONES[topEmotion(face.all_probabilities)]} box={face.box} width={reading.width} height={reading.height}>
-            <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-md bg-(--tone) px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-film capitalize">
+            <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-md bg-(--tone) px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-film first-letter:uppercase">
               {headline(face)} {percent(face.confidence)}
             </span>
           </Ring>

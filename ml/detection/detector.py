@@ -54,6 +54,17 @@ class FaceDetector:
             if min(box_w, box_h) >= 12 and 0.4 <= box_w / box_h <= 1.6:
                 yield x1, y1, box_w, box_h
 
+    def _confirm(self, frame: np.ndarray, box: Box) -> bool:
+        """
+        Looks again at just this place. Beside a large face the network can be 97% sure of an empty wall or ceiling;
+        on its own that place scores nothing, while a real face is found again.
+        """
+        close = self.crop_face(frame, box, margin_ratio=0.75)
+        _, _, w, h = box
+        side = close.shape[0]
+        middle = ((side - w) // 2, (side - h) // 2, w, h)
+        return any(_overlap(found, middle) > 0.5 for found in self._scan(close, 300))
+
     def detect_faces(self, frame: np.ndarray) -> List[Box]:
         if frame is None or frame.size == 0:
             return []
@@ -64,11 +75,11 @@ class FaceDetector:
         elif frame.ndim != 3 or frame.shape[2] != 3:
             return []
 
-        faces = list(self._scan(frame, 300))
+        faces = [box for box in self._scan(frame, 300) if self._confirm(frame, box)]
         # A finer pass finds small faces the first one misses, but repeats large ones, so only new places count.
         if min(frame.shape[:2]) >= 450:
             for box in self._scan(frame, 600):
-                if all(_overlap(box, face) < 0.2 for face in faces):
+                if all(_overlap(box, face) < 0.2 for face in faces) and self._confirm(frame, box):
                     faces.append(box)
         return sorted(faces, key=lambda b: -b[2] * b[3])
 
