@@ -3,7 +3,7 @@ import Button from '../common/Button';
 import Waiting from '../common/Waiting';
 import Ring from './Ring';
 import useCamera from '../../hooks/useCamera';
-import { headline, percent } from '../../lib/emotions';
+import { TONES, headline, percent, topEmotion } from '../../lib/emotions';
 import { grabFrame } from '../../lib/photo';
 import { predictApi } from '../../lib/api/predict';
 
@@ -12,7 +12,7 @@ const RETRY_MS = 3000;
 const FRAME_SIDE = 640;
 
 /** Reads one frame at a time and never saves anything. Only a snapshot can be corrected and stored. */
-export default function LiveCamera({ onSnapshot }) {
+export default function LiveCamera({ onSnapshot, onFace }) {
   const { videoRef, ready, problem, retry, onLoadedData } = useCamera();
   const [reading, setReading] = useState(null);
   const [error, setError] = useState('');
@@ -29,10 +29,12 @@ export default function LiveCamera({ onSnapshot }) {
           const { predictions } = await predictApi.predictImage(file);
           if (!live) return;
           setReading({ predictions, width, height });
+          onFace(predictions[0] || null);
           setError('');
         } catch (failure) {
           if (!live) return;
           setReading(null);
+          onFace(null);
           setError(failure.message);
           wait = RETRY_MS;
         }
@@ -44,13 +46,13 @@ export default function LiveCamera({ onSnapshot }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [ready, problem, videoRef]);
+  }, [ready, problem, videoRef, onFace]);
 
   if (problem) {
     return (
       <div className="grid min-h-72 place-content-center justify-items-center gap-4 p-6 text-center" role="alert">
         <p className="max-w-sm">{problem}</p>
-        <Button className="bg-white! text-film!" onClick={retry}>Try again</Button>
+        <Button onClick={retry}>Try again</Button>
       </div>
     );
   }
@@ -65,11 +67,11 @@ export default function LiveCamera({ onSnapshot }) {
           playsInline
           muted
           onLoadedData={onLoadedData}
-          className="max-h-[65dvh] min-h-56 max-w-full -scale-x-100"
+          className="max-h-[65dvh] min-h-56 max-w-full -scale-x-100 rounded-lg"
         />
         {reading?.predictions.map((face, index) => (
-          <Ring key={index} as="div" mirror on box={face.box} width={reading.width} height={reading.height}>
-            <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded bg-film px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-white capitalize">
+          <Ring key={index} as="div" mirror on tone={TONES[topEmotion(face.all_probabilities)]} box={face.box} width={reading.width} height={reading.height}>
+            <span className="absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-md bg-(--tone) px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-film capitalize">
               {headline(face)} {percent(face.confidence)}
             </span>
           </Ring>
@@ -80,7 +82,6 @@ export default function LiveCamera({ onSnapshot }) {
           (!ready ? 'Opening the camera…' : !reading ? <Waiting>Looking for faces…</Waiting> : count ? '' : 'No face in view.')}
       </p>
       <Button
-        className="bg-white! text-film! hover:bg-[#ff5a3c]!"
         disabled={!ready}
         onClick={async () => onSnapshot((await grabFrame(videoRef.current, 'live_snapshot.jpg')).file)}
       >

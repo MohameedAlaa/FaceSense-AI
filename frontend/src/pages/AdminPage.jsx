@@ -12,7 +12,7 @@ function Choice({ label, value, onChange, options }) {
   return (
     <label className="grid gap-1 text-sm font-semibold">
       {label}
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="min-h-11 rounded bg-sheet px-3 text-base font-normal ring-1 ring-soft">
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="min-h-11 rounded-lg border border-soft bg-sheet px-3 text-base font-normal">
         {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select>
     </label>
@@ -38,7 +38,7 @@ function Item({ item, onDecide }) {
   }
 
   return (
-    <li className="grid grid-cols-[7rem_1fr] gap-4 rounded-md bg-sheet p-4">
+    <li className="enter panel grid grid-cols-[7rem_1fr] gap-4 p-4">
       <FeedbackImage url={item.image_url} alt="Labelled face" />
       <div className="grid content-start gap-1">
         <p className="font-semibold">
@@ -60,7 +60,7 @@ function Item({ item, onDecide }) {
         <Button disabled={busy || (item.review_status === 'approved' && label === item.final_label)} onClick={() => decide('approve')}>Approve</Button>
         <Button variant="quiet" disabled={busy || item.review_status === 'rejected'} onClick={() => decide('reject')}>Reject</Button>
       </div>
-      {error && <p role="alert" className="col-span-2 font-semibold text-wax">{error}</p>}
+      {error && <p role="alert" className="col-span-2 font-semibold text-alert">{error}</p>}
     </li>
   );
 }
@@ -114,7 +114,7 @@ export default function AdminPage() {
       </div>
       {error && (
         <div role="alert" className="grid justify-items-start gap-3">
-          <p className="font-semibold text-wax">{error}</p>
+          <p className="font-semibold text-alert">{error}</p>
           <Button variant="quiet" onClick={load}>Try again</Button>
         </div>
       )}

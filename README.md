@@ -1,3 +1,5 @@
+<img src="frontend/public/logo.svg" alt="" width="96">
+
 # FaceSense AI
 
 **[Open the app](https://facesense-ai-brown.vercel.app)**
@@ -6,7 +8,7 @@ FaceSense finds every face in a photo or a live camera and scores each one acros
 fear, happy, neutral, sad and surprise. People can correct it, an administrator checks the corrections, and the approved
 ones can be used to retrain the model.
 
-![The Analyze screen: a portrait with the face ringed and seven scores beside it](docs/analyze.jpg)
+![The Analyze screen: a portrait with the face marked, and a 3D face copying the expression above its seven scores](docs/analyze.jpg)
 
 > **Scope.** The model reads the expression a face is showing. That is not the same as what the person feels. Do not use
 > it to judge, identify or monitor anyone.
@@ -108,7 +110,7 @@ images go in `Data(FER2013)/train` and `Data(FER2013)/test`.
 1. **Supabase:** create a project and copy its **Session pooler** address (Connect, port 5432). Render cannot reach the direct
    address, which is IPv6 only on the free plan.
 2. **Render:** New, Blueprint, this repository. It reads `render.yaml` and asks for one value: `DATABASE_URL`, the address
-   above. For your own copy, change the site address in `CORS_ALLOWED_ORIGINS` first. The tables are created on the first start.
+   above. Left empty, photos still work and accounts answer 503 until you add it. For your own copy, change the site address in `CORS_ALLOWED_ORIGINS` first. The tables are created on the first start.
 3. **Vercel:** import this repository with `frontend` as the root directory. `frontend/vercel.json` passes `/api` on to Render,
    because some networks cannot reach `onrender.com` directly. If your Render address differs, change it there.
 4. Create the administrator, as above. `ADMIN_BOOTSTRAP_KEY` is in the Render service's Environment page.

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Button from '../common/Button';
+import Button, { chipClass } from '../common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { EMOTIONS, ranked } from '../../lib/emotions';
 
@@ -56,7 +56,7 @@ export default function Correction({ face, saved, onSave }) {
             type="button"
             aria-pressed={label === name}
             onClick={() => setLabel(name)}
-            className="button min-h-11 rounded bg-well px-3.5 capitalize hover:bg-ink hover:text-ground aria-pressed:bg-ink aria-pressed:font-semibold aria-pressed:text-ground"
+            className={chipClass}
           >
             {name}
           </button>
@@ -66,7 +66,7 @@ export default function Correction({ face, saved, onSave }) {
         {state === 'saving' ? 'Saving…' : 'Save label'}
       </Button>
       <p className="text-sm text-soft">This stores the cut-out face with your label. The full photo is never stored.</p>
-      {error && <p role="alert" className="font-semibold text-wax">{error}</p>}
+      {error && <p role="alert" className="font-semibold text-alert">{error}</p>}
     </fieldset>
   );
 }

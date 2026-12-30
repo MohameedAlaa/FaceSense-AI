@@ -44,9 +44,9 @@ export default function HistoryPage() {
           <Link to="/analyze" className={buttonClass()}>Analyze a photo</Link>
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
-        {items.map((item) => (
-          <li key={item.feedback_id} className="grid content-start gap-2">
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        {items.map((item, index) => (
+          <li key={item.feedback_id} style={{ '--delay': `${(index % PAGE) * 40}ms` }} className="enter panel grid content-start gap-2 p-3">
             <FeedbackImage url={item.image_url} alt="" />
             <div>
               <p className="font-semibold capitalize">
@@ -61,7 +61,7 @@ export default function HistoryPage() {
       </ul>
       <div role="status">
         {busy && <Waiting>Loading…</Waiting>}
-        {error && <p className="mb-4 font-semibold text-wax">{error}</p>}
+        {error && <p className="mb-4 font-semibold text-alert">{error}</p>}
       </div>
       {!busy && (error || items.length < total) && (
         <Button variant="quiet" className="justify-self-start" onClick={() => load(items.length)}>

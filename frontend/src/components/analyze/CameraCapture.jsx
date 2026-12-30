@@ -10,7 +10,7 @@ export default function CameraCapture({ onCapture }) {
       {problem ? (
         <div className="grid min-h-72 place-content-center justify-items-center gap-4 text-center" role="alert">
           <p className="max-w-sm">{problem}</p>
-          <Button className="bg-white! text-film!" onClick={retry}>Try again</Button>
+          <Button onClick={retry}>Try again</Button>
         </div>
       ) : (
         <>
@@ -20,10 +20,9 @@ export default function CameraCapture({ onCapture }) {
             playsInline
             muted
             onLoadedData={onLoadedData}
-            className="max-h-[65dvh] min-h-56 max-w-full -scale-x-100"
+            className="max-h-[65dvh] min-h-56 max-w-full -scale-x-100 rounded-lg"
           />
           <Button
-            className="bg-white! text-film! hover:bg-[#ff5a3c]!"
             disabled={!ready}
             onClick={async () => onCapture((await grabFrame(videoRef.current, 'camera.jpg')).file)}
           >

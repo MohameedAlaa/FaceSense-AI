@@ -25,7 +25,7 @@ export default function FeedbackImage({ url, alt }) {
   }, [url]);
 
   return (
-    <div className="grid aspect-square place-items-center overflow-hidden bg-film text-sm text-white">
+    <div className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-film text-sm text-white">
       {src ? <img src={src} alt={alt} className="size-full object-cover" /> : missing ? 'No picture' : '…'}
     </div>
   );

@@ -6,11 +6,12 @@ import LiveCamera from '../components/analyze/LiveCamera';
 import Ring from '../components/analyze/Ring';
 import Scores from '../components/analyze/Scores';
 import UploadArea from '../components/analyze/UploadArea';
-import Button from '../components/common/Button';
+import Button, { chipClass } from '../components/common/Button';
 import Waiting from '../components/common/Waiting';
+import FaceMesh from '../components/face/FaceMesh';
 import { feedbackApi } from '../lib/api/feedback';
 import { predictApi } from '../lib/api/predict';
-import { headline, percent } from '../lib/emotions';
+import { TONES, headline, percent, topEmotion } from '../lib/emotions';
 import { preparePhoto } from '../lib/photo';
 import { cropFaceAsBase64, normalizeBoundingBox } from '../utils/faceCrop';
 
@@ -21,6 +22,7 @@ export default function AnalyzePage() {
   const [response, setResponse] = useState(null);
   const [selected, setSelected] = useState(0);
   const [saved, setSaved] = useState({});
+  const [live, setLive] = useState(null); // the first face in the live camera
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [params, setParams] = useSearchParams();
@@ -34,6 +36,7 @@ export default function AnalyzePage() {
     setResponse(null);
     setSelected(0);
     setSaved({});
+    setLive(null);
     setBusy(false);
     setError('');
   }
@@ -92,9 +95,9 @@ export default function AnalyzePage() {
   }
 
   useEffect(() => {
-    if (!params.has('sample')) return;
+    if (params.has('live')) switchMode('live');
+    if (params.has('sample')) openSample();
     setParams({}, { replace: true });
-    openSample();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -113,24 +116,28 @@ export default function AnalyzePage() {
 
   const faces = response?.predictions;
   const face = faces?.[selected];
-  const tab =
-    'button min-h-11 px-4 font-semibold rounded hover:bg-well aria-pressed:bg-ink aria-pressed:text-ground';
+  const shown = face || (mode === 'live' && !photo ? live : null);
+  // Squared, so the 3D face commits to what stands out instead of averaging everything
+  const mood = shown
+    ? Object.fromEntries(Object.entries(shown.all_probabilities).map(([name, score]) => [name, score ** 2]))
+    : undefined;
+  const tone = TONES[shown ? topEmotion(shown.all_probabilities) : 'neutral'];
 
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <h1>Analyze</h1>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Where the photo comes from">
-          <button type="button" className={tab} aria-pressed={mode === 'upload'} onClick={() => switchMode('upload')}>Upload</button>
-          <button type="button" className={tab} aria-pressed={mode === 'camera'} onClick={() => switchMode('camera')}>Take a photo</button>
-          <button type="button" className={tab} aria-pressed={mode === 'live'} onClick={() => switchMode('live')}>Live camera</button>
+          <button type="button" className={chipClass} aria-pressed={mode === 'upload'} onClick={() => switchMode('upload')}>Upload</button>
+          <button type="button" className={chipClass} aria-pressed={mode === 'camera'} onClick={() => switchMode('camera')}>Take a photo</button>
+          <button type="button" className={chipClass} aria-pressed={mode === 'live'} onClick={() => switchMode('live')}>Live camera</button>
         </div>
       </div>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <section className="stage grid min-h-[45dvh] place-items-center lg:min-h-[70dvh]" aria-label="Photo" aria-busy={busy}>
+        <section className="stage grid min-h-[45dvh] place-items-center lg:min-h-[74dvh]" aria-label="Photo" aria-busy={busy}>
           {photo ? (
-            <div className="relative m-4 sm:m-6">
+            <div className={`relative m-4 sm:m-6 ${busy ? 'reading' : ''}`}>
               <img src={photo.url} alt="The photo you chose" className="max-h-[70dvh] max-w-full" />
               {faces?.map((item, index) => (
                 <Ring
@@ -140,6 +147,7 @@ export default function AnalyzePage() {
                   width={photo.width}
                   height={photo.height}
                   on={index === selected}
+                  tone={TONES[topEmotion(item.all_probabilities)]}
                   aria-pressed={index === selected}
                   aria-label={`Face ${index + 1}: ${headline(item)}`}
                   onClick={() => setSelected(index)}
@@ -147,7 +155,7 @@ export default function AnalyzePage() {
               ))}
             </div>
           ) : mode === 'live' ? (
-            <LiveCamera onSnapshot={openSnapshot} />
+            <LiveCamera onSnapshot={openSnapshot} onFace={setLive} />
           ) : mode === 'camera' ? (
             <CameraCapture onCapture={openCapture} />
           ) : (
@@ -160,8 +168,12 @@ export default function AnalyzePage() {
           )}
         </section>
 
-        <aside className="grid gap-6">
-          <div aria-live="polite">
+        <aside className="panel grid gap-6 p-5 sm:p-6" style={{ '--tone': tone }}>
+          <div className="relative -mx-5 -mt-5 h-56 overflow-hidden rounded-t-[13px] bg-film sm:-mx-6 sm:-mt-6 lg:h-64">
+            <div className="halo absolute inset-0" />
+            <FaceMesh weights={mood} className="size-full" label="A 3D face copying the expression that was read" />
+          </div>
+          <div aria-live="polite" className="empty:-mt-6">
             {busy && <p className="font-semibold"><Waiting>Reading faces…</Waiting></p>}
             {faces?.length === 0 && (
               <div className="grid justify-items-start gap-4">
@@ -171,15 +183,21 @@ export default function AnalyzePage() {
             )}
             {error && (
               <div className="grid justify-items-start gap-4">
-                <p className="font-semibold text-wax">{error}</p>
+                <p className="font-semibold text-alert">{error}</p>
                 {photo && <Button variant="quiet" onClick={() => read(photo)}>Try again</Button>}
               </div>
             )}
           </div>
 
-          {!photo && !error && (
+          {!photo && live && (
+            <section className="grid gap-5" aria-label="Live scores">
+              <h2 className="text-4xl first-letter:uppercase">{headline(live)}</h2>
+              <Scores fixed scores={live.all_probabilities} />
+            </section>
+          )}
+          {!photo && !error && !live && (
             <p className="max-w-[45ch] text-soft">
-              The model reads the expression a face is showing, which is not the same as what the person feels. It is
+              This face copies whatever the model reads. It reads the expression a face is showing, which is not the same as what the person feels. It is
               often wrong, most of all with fear and sadness.
             </p>
           )}
@@ -187,7 +205,7 @@ export default function AnalyzePage() {
           {faces?.length > 1 && (
             <div className="flex flex-wrap gap-1" role="group" aria-label="Faces found">
               {faces.map((item, index) => (
-                <button key={index} type="button" className={tab} aria-pressed={index === selected} onClick={() => setSelected(index)}>
+                <button key={index} type="button" className={chipClass} aria-pressed={index === selected} onClick={() => setSelected(index)}>
                   {index + 1} <span className="font-normal capitalize">{headline(item)}</span>
                 </button>
               ))}
@@ -195,7 +213,7 @@ export default function AnalyzePage() {
           )}
 
           {face && (
-            <section className="grid gap-6" aria-label={`Face ${selected + 1} of ${faces.length}`}>
+            <section key={selected} className="enter grid gap-6" aria-label={`Face ${selected + 1} of ${faces.length}`}>
               <div>
                 <h2 className="text-4xl first-letter:uppercase">{headline(face)}</h2>
                 <p className="mt-1 text-soft">
@@ -216,7 +234,7 @@ export default function AnalyzePage() {
           {face && (
             <details className="text-sm text-soft">
               <summary className="min-h-11 content-center">Server response, {Math.round(response.processing_time_ms)} ms</summary>
-              <pre className="mt-2 max-h-80 overflow-auto rounded bg-film p-4 text-white">{JSON.stringify(response, null, 2)}</pre>
+              <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-film p-4 text-white">{JSON.stringify(response, null, 2)}</pre>
             </details>
           )}
         </aside>

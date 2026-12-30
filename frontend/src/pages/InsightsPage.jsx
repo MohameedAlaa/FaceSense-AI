@@ -1,5 +1,6 @@
+import Reveal, { CountUp } from '../components/common/Reveal';
 import metrics from '../data/model-metrics.json';
-import { percent } from '../lib/emotions';
+import { TONES, percent } from '../lib/emotions';
 
 const { labels, test, test_without_training_duplicates: unseen, test_f1_per_class: f1, test_confusion: confusion } = metrics;
 
@@ -13,7 +14,8 @@ const rows = labels
 export default function InsightsPage() {
   return (
     <div className="grid gap-12">
-      <div className="grid gap-4">
+      <div className="grid items-center gap-x-12 gap-y-6 lg:grid-cols-[1fr_auto]">
+       <div className="grid gap-4">
         <h1>How often is it right?</h1>
         <p className="max-w-[60ch] text-xl">
           About six times in ten. On {unseen.n.toLocaleString('en')} test photos the model had never seen, it named the
@@ -24,9 +26,16 @@ export default function InsightsPage() {
           {(test.n - unseen.n).toLocaleString('en')} of those also appear in the training photos, so the lower number is
           the fair one. The average F1 score on unseen photos is {unseen.macro_f1.toFixed(2)}.
         </p>
+       </div>
+       <p className="panel px-10 py-8 text-center">
+         <span className="block font-display text-7xl font-bold tracking-tighter text-accent sm:text-8xl">
+           <CountUp to={unseen.accuracy * 100} format={(value) => `${Math.round(value)}%`} />
+         </span>
+         <span className="text-soft">right on unseen photos</span>
+       </p>
       </div>
 
-      <section className="grid min-w-0 gap-5">
+      <Reveal as="section" className="panel grid min-w-0 gap-5 p-5 sm:p-8">
         <h2>What it mistakes for what</h2>
         <p className="max-w-[65ch] text-soft">
           Each row is one labelled expression and shows what the model called it, on the full test set. Fear is the
@@ -52,8 +61,8 @@ export default function InsightsPage() {
                     return (
                       <td
                         key={label}
-                        className={`h-11 ${right ? 'bg-ink font-bold text-ground' : ''}`}
-                        style={right ? undefined : { background: `color-mix(in srgb, var(--wax) ${Math.round(share * 130)}%, var(--sheet))` }}
+                        className={`h-12 rounded-md ${right ? 'font-bold text-film' : ''}`}
+                        style={{ background: right ? TONES[label] : `color-mix(in srgb, ${TONES[label]} ${Math.round(share * 130)}%, var(--sheet))` }}
                       >
                         {percent(share)}
                       </td>
@@ -66,15 +75,15 @@ export default function InsightsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Reveal>
 
-      <section className="grid gap-3">
+      <Reveal as="section" className="panel grid gap-3 p-5 sm:p-8">
         <h2>What is inside</h2>
         <p className="max-w-[65ch]">
           A small residual network with 1,259,751 parameters, trained on FER2013: 48 by 48 pixel grey photos labelled by
           people. It scores each face and its mirror image, then averages the two. A separate detector finds the faces first.
         </p>
-      </section>
+      </Reveal>
     </div>
   );
 }

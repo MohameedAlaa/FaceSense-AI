@@ -1,4 +1,5 @@
 import { useTheme } from '../../contexts/ThemeContext';
+import { chipClass } from '../common/Button';
 
 export default function ThemeSwitcher() {
   const { preference, setTheme } = useTheme();
@@ -10,7 +11,7 @@ export default function ThemeSwitcher() {
           type="button"
           aria-pressed={preference === mode}
           onClick={() => setTheme(mode)}
-          className="button min-h-11 rounded bg-well px-4 font-semibold capitalize hover:bg-ink hover:text-ground aria-pressed:bg-ink aria-pressed:text-ground"
+          className={chipClass}
         >
           {mode}
         </button>

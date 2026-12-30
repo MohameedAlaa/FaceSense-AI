@@ -23,7 +23,7 @@ export function ThemeProvider({ children }) {
     } catch {
       // Ignore localStorage errors
     }
-    return 'system';
+    return 'dark'; // the product's own look, until the visitor chooses
   });
 
   const [resolvedTheme, setResolvedTheme] = useState(() => {
@@ -35,7 +35,7 @@ export function ThemeProvider({ children }) {
     } catch {
       // Ignore localStorage errors
     }
-    return resolveTheme('system');
+    return resolveTheme('dark');
   });
 
   // Keep DOM and state synchronized with preference and OS settings

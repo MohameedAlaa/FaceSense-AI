@@ -6,7 +6,7 @@ services:
     region: frankfurt
     buildCommand: pip install -r backend/requirements.txt
     # One worker fits in 512 MB. Render's proxy puts the visitor's address in X-Forwarded-For, which rate limiting needs.
-    startCommand: alembic upgrade head && uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips '*'
+    startCommand: if [ -n "$DATABASE_URL" ]; then alembic upgrade head || exit 1; fi; uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION

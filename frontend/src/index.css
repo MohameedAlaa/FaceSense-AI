@@ -1,71 +1,102 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", sans-serif;
   --color-ground: var(--ground);
   --color-sheet: var(--sheet);
   --color-well: var(--well);
+  --color-edge: var(--edge);
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-film: var(--film);
-  --color-wax: var(--wax);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-alert: var(--alert);
 }
+
+/* Registered so the colour of an expression can fade into the next one */
+@property --tone { syntax: "<color>"; inherits: true; initial-value: #38bdf8; }
 
 @layer base {
   :root {
-    --ground: #e9eeec;
-    --sheet: #f8faf9;
-    --well: #d5dedb;
-    --ink: #131615;
-    --soft: #4c5653;
-    --wax: #b32a10;
-    --film: #131615;
+    --ground: #f2f6fc;
+    --sheet: #ffffff;
+    --well: #dfe8f4;
+    --edge: #c9d6e8;
+    --ink: #0a1222;
+    --soft: #475872;
+    --accent: #0369a1;
+    --on-accent: #ffffff;
+    --alert: #b91c1c;
+    --film: #050912;
   }
   .dark {
-    --ground: #171b1a;
-    --sheet: #222927;
-    --well: #303936;
-    --ink: #e6ecea;
-    --soft: #a9b5b1;
-    --wax: #ff7a5e;
-    --film: #070908;
+    --ground: #050912;
+    --sheet: #0b1322;
+    --well: #17233a;
+    --edge: #1f2e4a;
+    --ink: #edf4fd;
+    --soft: #9db0cb;
+    --accent: #38bdf8;
+    --on-accent: #03131f;
+    --alert: #fda4af;
   }
   body { background: var(--ground); color: var(--ink); }
-  h1, h2 { font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; line-height: 1.05; text-wrap: balance; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
   h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
   h2 { font-size: 1.75rem; }
   button, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 3px solid var(--wax); outline-offset: 3px; }
-  .bg-film :focus-visible { outline-color: #fff; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
 }
 
 @layer components {
   .link { text-decoration: underline; text-underline-offset: 0.25em; }
-  .link:hover { color: var(--wax); }
-  .stage { background: var(--color-film); color: #dfe6e3; border-radius: 6px; overflow: hidden; }
+  .link:hover { color: var(--accent); }
+  .panel { background: var(--sheet); border: 1px solid var(--edge); border-radius: 14px; }
+  .stage { background: var(--film); color: #edf4fd; border: 1px solid #1f2e4a; border-radius: 14px; overflow: hidden; }
+  .halo { transition: --tone 0.8s; background: radial-gradient(closest-side, color-mix(in srgb, var(--tone) 24%, transparent), transparent); }
 
-  /* The wax-pencil ring that marks a face, as on a photographer's contact sheet */
-  .mark { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; }
+  /* The detector's lock on a face */
+  .mark { position: absolute; padding: 0; border: 0; background: none; transition: left 0.22s linear, top 0.22s linear, width 0.22s linear, height 0.22s linear; }
   .mark::after { content: ""; position: absolute; inset: 50%; min-width: 44px; min-height: 44px; translate: -50% -50%; }
-  .mark svg { position: absolute; inset: -6%; width: 112%; height: 112%; overflow: visible; }
-  .mark path {
-    fill: none; stroke: #fff; stroke-width: 3px; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    filter: drop-shadow(0 0 1.5px #000);
-  }
-  .mark[data-on="true"] path { stroke: #ff5a3c; stroke-width: 5px; }
+  .mark svg { position: absolute; inset: -5%; width: 110%; height: 110%; overflow: visible; }
+  .mark path { fill: none; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px #000); }
+  .mark[data-on="true"] path { stroke: var(--tone); stroke-width: 4px; }
 
-  .bar { display: block; height: 0.625rem; background: var(--well); }
-  .bar > i { display: block; height: 100%; width: calc(var(--value) * 100%); background: var(--soft); }
-  .best .bar > i { background: var(--wax); }
+  .bar { display: block; height: 0.5rem; border-radius: 99px; background: var(--well); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: calc(var(--value) * 100%); border-radius: inherit; background: color-mix(in srgb, var(--tone, var(--soft)) 45%, var(--well)); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .best .bar > i { background: var(--tone); }
+
+  /* Shown over a photo while the model reads it */
+  .reading::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(transparent, rgb(56 189 248 / 0.28) 92%, #bae6fd 98%, transparent) no-repeat 0 0 / 100% 34%;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .bar > i { animation: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: left; }
-  .button { transition: background-color 0.15s, transform 0.1s; }
-  .button:active:not(:disabled) { transform: translateY(1px); }
+  html { scroll-behavior: smooth; }
+  .button { transition: background-color 0.2s, color 0.2s, box-shadow 0.25s, translate 0.2s; }
+  .button:active:not(:disabled) { translate: 0 1px; }
+  .button-primary:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+  .reveal { opacity: 0; translate: 0 32px; transition: opacity 0.7s var(--delay, 0ms), translate 0.8s var(--delay, 0ms) cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal[data-seen="true"] { opacity: 1; translate: none; }
+  .reveal[data-seen="false"] .bar > i { animation: none; transform: scaleX(0); }
+
+  .bar > i { animation: grow 0.9s calc(var(--row, 0) * 70ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
+  .mark svg { animation: lock 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) backwards; }
+  .reading::after { animation: sweep 1.5s ease-in-out infinite alternate; }
+  .enter { animation: enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: var(--delay, 0ms); }
 }
 @keyframes grow { from { transform: scaleX(0); } }
+@keyframes lock { from { opacity: 0; transform: scale(1.5); } }
+@keyframes sweep { from { background-position: 0 -50%; } to { background-position: 0 150%; } }
+@keyframes enter { from { opacity: 0; translate: 0 18px; } }
