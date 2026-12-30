@@ -1,5 +1,5 @@
 /**
- * Walks through the built site in a real browser: photos, camera, live camera, accounts, review, deletion, phone width.
+ * Walks through the built site in a real browser: photos, video, camera, live camera, accounts, review, deletion, phone width.
  * It creates the first administrator, so the API needs an empty database. See "Test" in the README.
  */
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -36,7 +36,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && /content security policy/i.test(message.text()) && errors.push(message.text()));
-  const see = (selector) => page.waitForSelector(selector);
+  const see = (selector, timeout) => page.waitForSelector(selector, { timeout });
   const nav = (name) => page.click(`nav >> text=${name}`);
 
   const key = process.env.ADMIN_BOOTSTRAP_KEY;
@@ -72,6 +72,84 @@ try {
   await page.click('text=Read the whole picture');
   await see('text=Server response');
   check(true, 'photo without a face answered');
+
+  // Advice about the photo
+  const dark = await page.evaluate(async () => {
+    const photo = await createImageBitmap(await (await fetch('/demo/portrait.jpg')).blob());
+    const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 600 });
+    const paint = canvas.getContext('2d');
+    paint.filter = 'brightness(0.25)';
+    paint.drawImage(photo, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.click('text=Choose another photo');
+  await page.setInputFiles('input[type=file]', { name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(dark, 'base64') });
+  await see('text=The face is too dark');
+  check((await page.locator('dl > div').count()) === 7, 'a dark photo gets advice and is still read');
+
+  // Video: a face for three seconds, then an empty wall
+  const clip = await page.evaluate(async () => {
+    const photo = await createImageBitmap(await (await fetch('/demo/portrait.jpg')).blob());
+    const canvas = Object.assign(document.createElement('canvas'), { width: 960, height: 720 });
+    const paint = canvas.getContext('2d');
+    const parts = [];
+    const recorder = new MediaRecorder(canvas.captureStream(15), { mimeType: 'video/webm' });
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const begun = performance.now();
+    const draw = () => {
+      paint.fillStyle = `hsl(0 0% ${50 + (performance.now() % 3)}%)`;
+      paint.fillRect(0, 0, 960, 720);
+      if (performance.now() - begun < 3000) paint.drawImage(photo, 220, 120);
+    };
+    draw(); // or the recording starts with an empty picture
+    const timer = setInterval(draw, 60);
+    recorder.start();
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.stop();
+    clearInterval(timer);
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  });
+  await nav('Video');
+  await page.setInputFiles('input[type=file]', { name: 'x.mp4', mimeType: 'video/mp4', buffer: Buffer.from('nonsense') });
+  await see('text=cannot play that video');
+  check(true, 'broken video explained');
+  let asked = 0;
+  let release;
+  const stopPressed = new Promise((resolve) => { release = resolve; });
+  await page.route('**/predict/image**', async (route) => {
+    asked += 1;
+    if (asked === 2) return route.fulfill({ status: 503, json: { detail: 'The server is busy.' } }); // asked again after a pause
+    if (asked === 4) return route.fulfill({ status: 500, json: { detail: 'Broken.' } }); // left as a gap
+    if (asked === 6) await stopPressed;
+    return route.continue();
+  });
+  await page.setInputFiles('input[type=file]', { name: 'clip.webm', mimeType: 'video/webm', buffer: Buffer.from(clip, 'base64') });
+  await see('text=4 of', 40000);
+  await page.click('button:text-is("Stop")');
+  release();
+  await see('text=Read the missing moments');
+  check((await page.locator('.cell[data-state=failed]').count()) === 7, 'a failed moment is a gap, and stopping keeps the rest');
+  await page.click('text=Read the missing moments');
+  await see('text=Over the whole video', 60000);
+  const total = (await page.locator('.cell').count()) / 7;
+  const read = (await page.locator('.cell[data-state=read]').count()) / 7;
+  check(total >= 6 && read >= 3 && read < total, `video timeline knows face from wall (${read} of ${total})`);
+  const box = await page.locator('.moments').boundingBox();
+  await page.mouse.click(box.x + (box.width * 1.5) / total, box.y + 40);
+  await see('.mark');
+  const at = await page.locator('main video').evaluate((player) => player.currentTime / player.duration);
+  check(Math.abs(at * total - 1.5) < 0.3, 'clicking the timeline moves the player there');
+  await page.focus('[aria-label=Moment]');
+  await page.keyboard.press('End');
+  await see('h2:text-is("No face")');
+  check(true, 'keyboard reaches the last moment');
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.click('text=Save as CSV')]);
+  const table = (await readFile(await saved.path(), 'utf8')).split('\r\n');
+  check(saved.suggestedFilename() === 'clip-expressions.csv' && table.length === total + 1, 'video saved as CSV');
+  await page.unroute('**/predict/image**');
 
   // Accounts and corrections
   await page.goto(`${SITE}/history`);
@@ -159,7 +237,7 @@ try {
 
   // Phone width
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const url of ['/', '/analyze?sample', '/history', '/insights', '/admin', '/settings']) {
+  for (const url of ['/', '/analyze?sample', '/video', '/history', '/insights', '/admin', '/settings']) {
     await page.goto(SITE + url);
     await page.waitForTimeout(url.includes('sample') ? 2000 : 700);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll on a phone: ${url}`);
@@ -193,6 +271,8 @@ try {
 } catch (problem) {
   failures += 1;
   console.log('STOPPED', problem.message);
+  const open = browser.contexts()[0]?.pages()[0];
+  if (open) console.log(`The page at ${open.url()} says:\n${await open.innerText('body')}`);
 } finally {
   await browser.close();
 }

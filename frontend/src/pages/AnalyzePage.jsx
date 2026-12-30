@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import Advice from '../components/analyze/Advice';
 import CameraCapture from '../components/analyze/CameraCapture';
 import Correction from '../components/analyze/Correction';
 import LiveCamera from '../components/analyze/LiveCamera';
@@ -11,7 +12,7 @@ import Waiting from '../components/common/Waiting';
 import FaceMesh from '../components/face/FaceMesh';
 import { feedbackApi } from '../lib/api/feedback';
 import { predictApi } from '../lib/api/predict';
-import { TONES, headline, percent, topEmotion } from '../lib/emotions';
+import { TONES, headline, moodOf, percent, topEmotion } from '../lib/emotions';
 import { preparePhoto } from '../lib/photo';
 import { cropFaceAsBase64, normalizeBoundingBox } from '../utils/faceCrop';
 
@@ -117,10 +118,6 @@ export default function AnalyzePage() {
   const faces = response?.predictions;
   const face = faces?.[selected];
   const shown = face || (mode === 'live' && !photo ? live : null);
-  // Squared, so the 3D face commits to what stands out instead of averaging everything
-  const mood = shown
-    ? Object.fromEntries(Object.entries(shown.all_probabilities).map(([name, score]) => [name, score ** 2]))
-    : undefined;
   const tone = TONES[shown ? topEmotion(shown.all_probabilities) : 'neutral'];
 
   return (
@@ -171,7 +168,7 @@ export default function AnalyzePage() {
         <aside className="panel grid gap-6 p-5 sm:p-6" style={{ '--tone': tone }}>
           <div className="relative -mx-5 -mt-5 h-56 overflow-hidden rounded-t-[13px] bg-film sm:-mx-6 sm:-mt-6 lg:h-64">
             <div className="halo absolute inset-0" />
-            <FaceMesh weights={mood} className="size-full" label="A 3D face copying the expression that was read" />
+            <FaceMesh weights={moodOf(shown) || undefined} className="size-full" label="A 3D face copying the expression that was read" />
           </div>
           <div aria-live="polite" className="empty:-mt-6">
             {busy && <p className="font-semibold"><Waiting>Reading faces…</Waiting></p>}
@@ -193,6 +190,7 @@ export default function AnalyzePage() {
             <section className="grid gap-5" aria-label="Live scores">
               <h2 className="text-4xl first-letter:uppercase">{headline(live)}</h2>
               <Scores fixed scores={live.all_probabilities} />
+              <Advice problems={live.problems} />
             </section>
           )}
           {!photo && !error && !live && (
@@ -220,6 +218,7 @@ export default function AnalyzePage() {
                   {face.emotion === 'uncertain' ? 'A close call. No expression stands out.' : `${percent(face.confidence)} sure`}
                 </p>
               </div>
+              <Advice problems={face.problems} />
               <Scores key={selected} scores={face.all_probabilities} />
               <Correction key={`${latest.current}-${selected}`} face={face} saved={saved[selected]} onSave={saveLabel} />
             </section>

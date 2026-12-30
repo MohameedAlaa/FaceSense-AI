@@ -4,7 +4,7 @@
 
 **[Open the app](https://facesense-ai-brown.vercel.app)**
 
-FaceSense finds every face in a photo or a live camera and scores each one across seven expressions: angry, disgust,
+FaceSense finds every face in a photo, a video or a live camera and scores each one across seven expressions: angry, disgust,
 fear, happy, neutral, sad and surprise. People can correct it, an administrator checks the corrections, and the approved
 ones can be used to retrain the model.
 
@@ -46,6 +46,10 @@ flowchart LR
 - **Detector:** a Res10 SSD network, run at one or two sizes so small faces in large photos are found.
 - **Model:** a residual CNN with 1,259,751 parameters that reads 48 by 48 grey pixels. Each face and its mirror image are
   scored and averaged. A top score under 50% is reported as uncertain.
+- **Photo advice:** a face that is blurry, dark, washed out, very small or cut off is still read, with a note to trust it
+  less. The limits come from damaging photos step by step until the model changed its answer.
+- **Video:** up to 30 moments, spread evenly, are read one at a time. The video file itself never leaves the device. A moment
+  that fails is shown as a gap. The timeline follows the largest face, which may not be the same person throughout.
 - **Server:** needs no PyTorch. It peaked at 436 MB in a test with 21 megapixel photos.
 - **Privacy:** photos and video frames are read, then discarded. Only a face that someone labels is stored, and they
   can delete it, or their whole account, at any time.

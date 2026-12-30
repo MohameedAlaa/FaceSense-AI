@@ -14,6 +14,10 @@ class FacePredictionItem(BaseModel):
     emotion: str
     confidence: float
     all_probabilities: Dict[str, float]
+    problems: List[str] = Field(
+        default_factory=list,
+        description="What makes this reading less reliable: small, cut_off, dark, bright, flat or blurry",
+    )
 
 
 class ImagePredictionResponse(BaseModel):

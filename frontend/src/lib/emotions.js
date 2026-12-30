@@ -10,6 +10,9 @@ export const percent = (value) => `${Math.round(value * 100)}%`;
 
 export const topEmotion = (scores) => ranked(scores)[0][0];
 
+/** What the 3D face should wear. Squared, so it commits to what stands out instead of averaging everything. */
+export const moodOf = (face) => face && Object.fromEntries(Object.entries(face.all_probabilities).map(([name, score]) => [name, score ** 2]));
+
 /** The server answers "uncertain" when no expression reaches half; name the two closest instead. */
 export function headline({ emotion, all_probabilities }) {
   if (emotion !== 'uncertain') return emotion;

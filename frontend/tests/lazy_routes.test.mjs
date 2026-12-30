@@ -9,6 +9,7 @@ describe('FaceSense Frontend Route Lazy Loading & Code Splitting Tests', () => {
 
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const lazyPages = [
+      'VideoPage.jsx',
       'HistoryPage.jsx',
       'InsightsPage.jsx',
       'SettingsPage.jsx',

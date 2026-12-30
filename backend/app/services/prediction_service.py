@@ -9,6 +9,7 @@ from backend.app.core.config import settings
 from backend.app.schemas.predict import BoundingBox, FacePredictionItem, ImagePredictionResponse
 from ml.detection.detector import FaceDetector
 from ml.inference.onnx_predictor import OnnxEmotionPredictor
+from ml.inference.quality import find_problems
 
 logger = logging.getLogger(__name__)
 
@@ -149,8 +150,11 @@ class ImagePredictionService:
             confidence_threshold=threshold,
         )
 
+        img_h, img_w = img_bgr.shape[:2]
         predictions: List[FacePredictionItem] = []
-        for bbox, pred_result in zip(bboxes, batch_results):
+        for bbox, face_crop, pred_result in zip(bboxes, face_crops, batch_results):
+            left, top, box_w, box_h = bbox
+            at_edge = left <= 1 or top <= 1 or left + box_w >= img_w - 1 or top + box_h >= img_h - 1
             x, y, w, h = (int(v * scale) for v in bbox)
             predictions.append(
                 FacePredictionItem(
@@ -160,6 +164,7 @@ class ImagePredictionService:
                     all_probabilities={
                         k: float(v) for k, v in pred_result.get("probabilities", {}).items()
                     },
+                    problems=find_problems(face_crop, cut_off=at_edge and not is_fallback),
                 )
             )
 

@@ -10,6 +10,7 @@ import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import AnalyzePage from '../pages/AnalyzePage';
 
+const VideoPage = lazy(() => import('../pages/VideoPage'));
 const HistoryPage = lazy(() => import('../pages/HistoryPage'));
 const InsightsPage = lazy(() => import('../pages/InsightsPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
@@ -71,6 +72,7 @@ export default function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route element={<Shell />}>
         <Route path="/analyze" element={<AnalyzePage />} />
+        <Route path="/video" element={<VideoPage />} />
         <Route path="/insights" element={<InsightsPage />} />
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />

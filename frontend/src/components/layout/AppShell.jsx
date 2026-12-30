@@ -7,6 +7,7 @@ export default function AppShell({ children }) {
   const { pathname } = useLocation();
   const links = [
     ['/analyze', 'Analyze'],
+    ['/video', 'Video'],
     isAuthenticated && ['/history', 'History'],
     ['/insights', 'Model'],
     isAdmin && ['/admin', 'Review'],
