@@ -19,5 +19,5 @@ services:
         sync: false
       - key: DATABASE_MAX_OVERFLOW
         value: 5
-      - key: CORS_ALLOWED_ORIGINS # The Vercel address, for example https://facesense.vercel.app
-        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://facesense-ai-brown.vercel.app

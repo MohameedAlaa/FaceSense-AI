@@ -1,5 +1,7 @@
 # FaceSense AI
 
+**[Open the app](https://facesense-ai-brown.vercel.app)**
+
 FaceSense finds every face in a photo or a live camera and scores each one across seven expressions: angry, disgust,
 fear, happy, neutral, sad and surprise. People can correct it, an administrator checks the corrections, and the approved
 ones can be used to retrain the model.
@@ -105,10 +107,10 @@ images go in `Data(FER2013)/train` and `Data(FER2013)/test`.
 
 1. **Supabase:** create a project and copy its **Session pooler** address (Connect, port 5432). Render cannot reach the direct
    address, which is IPv6 only on the free plan.
-2. **Render:** New, Blueprint, this repository. It reads `render.yaml` and asks for two values: `DATABASE_URL`, the address
-   above, and `CORS_ALLOWED_ORIGINS`, the Vercel address. The tables are created on the first start.
+2. **Render:** New, Blueprint, this repository. It reads `render.yaml` and asks for one value: `DATABASE_URL`, the address
+   above. For your own copy, change the site address in `CORS_ALLOWED_ORIGINS` first. The tables are created on the first start.
 3. **Vercel:** import this repository with `frontend` as the root directory, and set `VITE_API_BASE_URL` to the Render address
-   followed by `/api/v1`.
+   followed by `/api/v1` if it differs from the one in `frontend/.env.production`.
 4. Create the administrator, as above. `ADMIN_BOOTSTRAP_KEY` is in the Render service's Environment page.
 
 Render's free plan sleeps after 15 minutes without visitors. The app says so while the server wakes, which can take a minute.

@@ -30,8 +30,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!frontend/.env.production
 
 # Local SQLite databases
 *.db
 *.sqlite
-*.sqlite3
+*.sqlite3
